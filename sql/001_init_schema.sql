@@ -196,3 +196,18 @@ CREATE POLICY "public_read_case_files" ON gold.case_files FOR SELECT USING (true
 
 DROP POLICY IF EXISTS "public_read_scorecard" ON gold.scorecard;
 CREATE POLICY "public_read_scorecard" ON gold.scorecard FOR SELECT USING (true);
+-- Grant full access to service_role for custom schemas (required by Supabase PostgREST)
+GRANT USAGE, CREATE ON SCHEMA raw, clean, gold TO service_role;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA raw, clean, gold TO service_role;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA raw, clean, gold TO service_role;
+GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA raw, clean, gold TO service_role;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA raw GRANT ALL ON TABLES TO service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA clean GRANT ALL ON TABLES TO service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA gold GRANT ALL ON TABLES TO service_role;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA raw GRANT ALL ON SEQUENCES TO service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA clean GRANT ALL ON SEQUENCES TO service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA gold GRANT ALL ON SEQUENCES TO service_role;
+
+NOTIFY pgrst, 'reload schema';

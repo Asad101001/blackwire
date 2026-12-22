@@ -8,7 +8,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import json
 import os
 from typing import Any
 
@@ -38,7 +37,7 @@ def parse_cable_rows(geojson: dict[str, Any]) -> list[dict[str, Any]]:
             {
                 "cable_id": str(cable_id),
                 "name": str(props.get("name") or cable_id),
-                "geom": json.dumps(geom),
+                "geom": geom,
             }
         )
     return rows
@@ -56,10 +55,14 @@ def parse_landing_point_rows(geojson: dict[str, Any]) -> list[dict[str, Any]]:
             {
                 "point_id": str(point_id),
                 "name": str(props.get("name") or point_id),
-                "geom": json.dumps(geom),
+                "geom": geom,
             }
         )
     return rows
+
+
+def batched(items: list[dict[str, Any]], size: int = 100) -> list[list[dict[str, Any]]]:
+    return [items[i : i + size] for i in range(0, len(items), size)]
 
 
 def main() -> None:
@@ -88,22 +91,15 @@ def main() -> None:
     from supabase import create_client
 
     client = create_client(supabase_url, service_key)
-    for row in cables:
-        client.schema("clean").table("dim_cables").upsert(
-            {
-                "cable_id": row["cable_id"],
-                "name": row["name"],
-                "geom": f"SRID=4326;{row['geom']}",
-            }
-        ).execute()
-    for row in points:
-        client.schema("clean").table("dim_landing_points").upsert(
-            {
-                "point_id": row["point_id"],
-                "name": row["name"],
-                "geom": f"SRID=4326;{row['geom']}",
-            }
-        ).execute()
+
+    print(f"Upserting {len(cables)} cables in batches...")
+    for chunk in batched(cables, 100):
+        client.schema("clean").table("dim_cables").upsert(chunk).execute()
+
+    print(f"Upserting {len(points)} landing points in batches...")
+    for chunk in batched(points, 100):
+        client.schema("clean").table("dim_landing_points").upsert(chunk).execute()
+
     print("Import complete.")
 
 
