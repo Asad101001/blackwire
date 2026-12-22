@@ -17,12 +17,13 @@ services:
       - ./n8n_data:/home/node/.n8n
       - ./n8n/workflows:/workflows:ro
 
-  # Uncomment once worker/Dockerfile is implemented in Week 1
-  # worker:
-  #   build: ./worker
-  #   container_name: blackwire-worker
-  #   restart: unless-stopped
-  #   ports:
-  #     - "127.0.0.1:8000:8000"
-  #   env_file:
-  #     - .env
+  worker:
+    build: ./worker
+    container_name: blackwire-worker
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - .env
+    environment:
+      - PYTHONUNBUFFERED=1
