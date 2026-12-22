@@ -25,40 +25,55 @@ def fetch_geojson(url: str) -> dict[str, Any]:
         return resp.json()
 
 
+def _to_multilinestring_coords(geom: dict[str, Any]) -> list[Any]:
+    gtype = geom.get("type")
+    coords = geom.get("coordinates") or []
+    if gtype == "LineString":
+        return [coords]
+    if gtype == "MultiLineString":
+        return list(coords)
+    return []
+
+
 def parse_cable_rows(geojson: dict[str, Any]) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
+    by_id: dict[str, dict[str, Any]] = {}
     for feat in geojson.get("features", []):
         props = feat.get("properties") or {}
         geom = feat.get("geometry")
         cable_id = props.get("id") or props.get("name")
         if not cable_id or not geom:
             continue
-        rows.append(
-            {
-                "cable_id": str(cable_id),
-                "name": str(props.get("name") or cable_id),
-                "geom": geom,
+        key = str(cable_id)
+        segs = _to_multilinestring_coords(geom)
+        if not segs:
+            continue
+        if key in by_id:
+            by_id[key]["geom"]["coordinates"].extend(segs)
+        else:
+            by_id[key] = {
+                "cable_id": key,
+                "name": str(props.get("name") or key),
+                "geom": {"type": "MultiLineString", "coordinates": segs},
             }
-        )
-    return rows
+    return list(by_id.values())
 
 
 def parse_landing_point_rows(geojson: dict[str, Any]) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
+    by_id: dict[str, dict[str, Any]] = {}
     for feat in geojson.get("features", []):
         props = feat.get("properties") or {}
         geom = feat.get("geometry")
         point_id = props.get("id") or props.get("name")
         if not point_id or not geom:
             continue
-        rows.append(
-            {
-                "point_id": str(point_id),
-                "name": str(props.get("name") or point_id),
+        key = str(point_id)
+        if key not in by_id:
+            by_id[key] = {
+                "point_id": key,
+                "name": str(props.get("name") or key),
                 "geom": geom,
             }
-        )
-    return rows
+    return list(by_id.values())
 
 
 def batched(items: list[dict[str, Any]], size: int = 100) -> list[list[dict[str, Any]]]:
@@ -79,7 +94,7 @@ def main() -> None:
     points_geo = fetch_geojson(LANDING_POINT_GEO_URL)
     points = parse_landing_point_rows(points_geo)
 
-    print(f"Parsed {len(cables)} submarine cables and {len(points)} landing points.")
+    print(f"Parsed {len(cables)} unique submarine cables and {len(points)} unique landing points.")
     if args.dry_run:
         return
 
