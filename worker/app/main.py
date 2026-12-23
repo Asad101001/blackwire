@@ -13,7 +13,9 @@ from app.agent import run_investigation
 from app.clients.ioda import IODAClient, chunk_window
 from app.config import settings
 from app.detector import assess_signal_series, evaluate_corroboration
+from app.clustering import find_shared_upstream_clusters
 from app.grader import grade_incident
+from app.pipeline import run_poll_cycle, sync_usgs_quakes
 from app.tools import (
     tool_check_cross_border_correlation,
     tool_check_seismic_hits,
@@ -28,7 +30,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("blackwire.worker")
 
-app = FastAPI(title="Blackwire ETL Worker", version="0.3.0")
+app = FastAPI(title="Blackwire ETL Worker", version="0.4.0")
 ioda_client = IODAClient()
 
 
@@ -97,7 +99,7 @@ async def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "service": "blackwire-worker",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "supabase_configured": bool(settings.supabase_url and settings.supabase_service_role_key),
     }
 
@@ -284,3 +286,35 @@ async def run_48h_grading() -> dict[str, Any]:
         ).execute()
         graded.append(score)
     return {"graded_count": len(graded), "results": graded}
+class PollCycleRequest(BaseModel):
+    countries: list[str] | None = None
+    lookback_hours: int = 48
+    auto_investigate: bool = True
+
+
+class ClusterRequest(BaseModel):
+    asn_to_upstreams: dict[int, list[int]]
+    min_cluster_size: int = 3
+
+
+@app.post("/pipeline/run-cycle")
+async def pipeline_run_cycle(req: PollCycleRequest) -> dict[str, Any]:
+    return await run_poll_cycle(
+        countries=req.countries,
+        lookback_hours=req.lookback_hours,
+        auto_investigate=req.auto_investigate,
+    )
+
+
+@app.post("/etl/sync-quakes")
+async def etl_sync_quakes(days: int = 7, min_magnitude: float = 4.5) -> dict[str, Any]:
+    return await sync_usgs_quakes(days=days, min_magnitude=min_magnitude)
+
+
+@app.post("/detect/cluster-upstreams")
+async def detect_cluster_upstreams(req: ClusterRequest) -> dict[str, Any]:
+    clusters = find_shared_upstream_clusters(
+        req.asn_to_upstreams,
+        min_cluster_size=req.min_cluster_size,
+    )
+    return {"cluster_count": len(clusters), "clusters": clusters}
