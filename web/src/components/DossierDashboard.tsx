@@ -37,9 +37,9 @@ export function DossierDashboard() {
 
       try {
         const [incRes, caseRes, scoreRes] = await Promise.all([
-          sb.schema("gold").table("incidents").select("*").order("start_ts", { ascending: false }).limit(50),
-          sb.schema("gold").table("case_files").select("*"),
-          sb.schema("gold").table("scorecard").select("*"),
+          sb.schema("gold").from("incidents").select("*").order("start_ts", { ascending: false }).limit(50),
+          sb.schema("gold").from("case_files").select("*"),
+          sb.schema("gold").from("scorecard").select("*"),
         ]);
 
         if (incRes.error) throw incRes.error;

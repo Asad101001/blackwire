@@ -22,8 +22,7 @@ const COUNTRY_COORDS: Record<string, [number, number]> = {
   YE: [45.03, 12.78],
 };
 
-const CABLE_GEO_URL =
-  "https://www.submarinecablemap.com/api/v3/cable/cable-geo.json";
+const CABLE_GEO_URL = "/api/cables";
 
 interface Props {
   incidents: IncidentRow[];
