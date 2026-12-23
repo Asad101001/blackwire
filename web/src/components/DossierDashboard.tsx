@@ -11,6 +11,7 @@ import {
   FileSearch,
   Globe2,
   Info,
+  RefreshCw,
   Layers,
   Scale,
   Search,
@@ -104,45 +105,56 @@ export function DossierDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function load() {
-      const sb = getSupabaseBrowserClient();
-      if (!sb) {
-        setError("Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY.");
-        setLoading(false);
-        return;
-      }
+  const loadData = async () => {
+    setLoading(true);
+    setError(null);
+    const sb = getSupabaseBrowserClient();
+    if (!sb) {
+      setError("Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+      setLoading(false);
+      return;
+    }
 
-      try {
-        const [incRes, caseRes, scoreRes] = await Promise.all([
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("Timed out loading live outage data (10s).")), 10000)
+    );
+
+    try {
+      const [incRes, caseRes, scoreRes] = await Promise.race([
+        Promise.all([
           sb.schema("gold").from("incidents").select("*").order("start_ts", { ascending: false }).limit(50),
           sb.schema("gold").from("case_files").select("*"),
           sb.schema("gold").from("scorecard").select("*"),
-        ]);
+        ]),
+        timeoutPromise,
+      ]);
 
-        if (incRes.error) throw incRes.error;
-        const incList = (incRes.data || []) as IncidentRow[];
-        setIncidents(incList);
-        if (incList.length > 0) setSelectedId(incList[0].incident_id);
+      if (incRes.error) throw incRes.error;
+      const incList = (incRes.data || []) as IncidentRow[];
+      setIncidents(incList);
+      if (incList.length > 0) setSelectedId((prev) => prev || incList[0].incident_id);
 
-        const caseMap: Record<string, CaseFileRow> = {};
-        for (const c of (caseRes.data || []) as CaseFileRow[]) {
-          caseMap[c.incident_id] = c;
-        }
-        setCases(caseMap);
-
-        const scoreMap: Record<string, ScorecardRow> = {};
-        for (const s of (scoreRes.data || []) as ScorecardRow[]) {
-          scoreMap[s.incident_id] = s;
-        }
-        setScores(scoreMap);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load outage records.");
-      } finally {
-        setLoading(false);
+      const caseMap: Record<string, CaseFileRow> = {};
+      for (const c of (caseRes.data || []) as CaseFileRow[]) {
+        caseMap[c.incident_id] = c;
       }
+      setCases(caseMap);
+
+      const scoreMap: Record<string, ScorecardRow> = {};
+      for (const s of (scoreRes.data || []) as ScorecardRow[]) {
+        scoreMap[s.incident_id] = s;
+      }
+      setScores(scoreMap);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load outage records.");
+    } finally {
+      setLoading(false);
     }
-    load();
+  };
+
+  useEffect(() => {
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const filteredIncidents = useMemo(() => {
@@ -249,10 +261,6 @@ export function DossierDashboard() {
               setActiveTab("overview");
             }}
           />
-          <div className="hidden md:block absolute top-4 right-4 z-10 max-w-xs bg-white/95 backdrop-blur border border-[#E2E6EC] px-3.5 py-2.5 shadow-sm text-[11px] text-[#475569] leading-relaxed">
-            <span className="font-semibold text-[#0F172A]">How to read this map:</span>{" "}
-            Blue lines are real undersea fiber cables carrying global internet traffic. Click any dot to see what went down and the most likely reason.
-          </div>
         </section>
 
         {/* Human-First Case Sidebar */}
@@ -298,13 +306,37 @@ export function DossierDashboard() {
 
             {loading && <p className="text-xs text-[#64748B] py-2">Loading outage reports...</p>}
             {error && (
-              <div className="flex items-start gap-2 border border-[#FECDD3] bg-[#FFF1F2] p-3 text-xs text-[#BE123C]">
-                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{error}</span>
+              <div className="border border-[#FECDD3] bg-[#FFF1F2] p-3 text-xs text-[#BE123C] space-y-2">
+                <div className="flex items-start gap-2">
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={loadData}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-[#FECDD3] text-[#BE123C] font-medium hover:bg-[#FFE4E6] transition"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  Retry
+                </button>
               </div>
             )}
             {!loading && !error && filteredIncidents.length === 0 && (
-              <p className="text-xs text-[#64748B] py-2">No events match that filter.</p>
+              <div className="flex items-center justify-between text-xs text-[#64748B] py-2">
+                <span>No events match that filter.</span>
+                {(statusFilter !== "all" || searchQuery.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter("all");
+                      setSearchQuery("");
+                    }}
+                    className="text-[#0284C7] font-medium hover:underline"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
             )}
 
             <div className="space-y-2 max-h-60 overflow-y-auto bw-scroll pr-0.5">

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
-import { Cable, LocateFixed } from "lucide-react";
+import { AlertCircle, Cable, LocateFixed } from "lucide-react";
 import type { IncidentRow } from "@/lib/supabase";
 
 const COUNTRY_COORDS: Record<string, [number, number]> = {
@@ -39,22 +39,37 @@ export function BlackwireMap({ incidents, selectedId, onSelect }: Props) {
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const [showCables, setShowCables] = useState(true);
   const [cableCount, setCableCount] = useState<number | null>(null);
+  const [mapError, setMapError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
-      center: DEFAULT_CENTER,
-      zoom: DEFAULT_ZOOM,
-      attributionControl: { compact: true },
-    });
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: containerRef.current,
+        style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+        center: DEFAULT_CENTER,
+        zoom: DEFAULT_ZOOM,
+        attributionControl: { compact: true },
+      });
+    } catch (err) {
+      setMapError(
+        err instanceof Error
+          ? `Interactive map unavailable in this browser (${err.message}).`
+          : "Interactive map unavailable in this browser (WebGL disabled)."
+      );
+      return;
+    }
 
     map.addControl(
       new maplibregl.NavigationControl({ showCompass: false }),
       "bottom-left"
     );
+
+    map.on("error", () => {
+      // Keep UI responsive on individual tile or overlay errors
+    });
 
     map.on("load", async () => {
       try {
@@ -83,7 +98,11 @@ export function BlackwireMap({ incidents, selectedId, onSelect }: Props) {
     return () => {
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
-      map.remove();
+      try {
+        map.remove();
+      } catch {
+        // Ignore teardown errors
+      }
       mapRef.current = null;
     };
   }, []);
@@ -140,6 +159,23 @@ export function BlackwireMap({ incidents, selectedId, onSelect }: Props) {
     });
   };
 
+  if (mapError) {
+    return (
+      <div className="w-full h-full min-h-[440px] bg-[#F1F5F9] flex items-center justify-center p-6">
+        <div className="max-w-md bg-white border border-[#E2E6EC] p-5 shadow-sm space-y-2 text-center">
+          <AlertCircle className="w-6 h-6 text-[#64748B] mx-auto" />
+          <h3 className="text-sm font-semibold text-[#0F172A]">
+            Map preview unavailable
+          </h3>
+          <p className="text-xs text-[#64748B] leading-relaxed">{mapError}</p>
+          <p className="text-xs text-[#475569]">
+            All outage reports, filters, and case dossiers in the right panel remain fully interactive.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative w-full h-full min-h-[440px] bg-[#E8EEF3]">
       <div ref={containerRef} className="w-full h-full min-h-[440px]" />
@@ -168,6 +204,12 @@ export function BlackwireMap({ incidents, selectedId, onSelect }: Props) {
           <LocateFixed className="w-3.5 h-3.5" />
           <span>Global</span>
         </button>
+      </div>
+
+      {/* Plain-English map helper */}
+      <div className="hidden md:block absolute top-4 right-4 z-10 max-w-xs bg-white/95 backdrop-blur border border-[#E2E6EC] px-3.5 py-2.5 shadow-sm text-[11px] text-[#475569] leading-relaxed">
+        <span className="font-semibold text-[#0F172A]">How to read this map:</span>{" "}
+        Blue lines are real undersea fiber cables carrying global internet traffic. Click any dot to see what went down and the most likely reason.
       </div>
 
       {/* Bottom-right crisp legend */}
