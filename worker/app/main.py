@@ -94,7 +94,12 @@ class SeedIncidentRequest(BaseModel):
 
 @app.get("/health")
 async def health() -> dict[str, Any]:
-    return {"status": "ok", "service": "blackwire-worker", "version": "0.3.0"}
+    return {
+        "status": "ok",
+        "service": "blackwire-worker",
+        "version": "0.3.0",
+        "supabase_configured": bool(settings.supabase_url and settings.supabase_service_role_key),
+    }
 
 
 @app.post("/etl/ioda-window")
