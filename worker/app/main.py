@@ -9,8 +9,14 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from app.clients.ioda import IODAClient, chunk_window
-from app.clients.ripestat import RIPEstatClient, extract_upstream_asns
 from app.detector import assess_signal_series, evaluate_corroboration
+from app.tools import (
+    tool_check_cross_border_correlation,
+    tool_check_seismic_hits,
+    tool_get_asn_blast_radius,
+    tool_get_country_cable_risk,
+    tool_search_recent_news,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -18,9 +24,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger("blackwire.worker")
 
-app = FastAPI(title="Blackwire ETL Worker", version="0.1.0")
+app = FastAPI(title="Blackwire ETL Worker", version="0.2.0")
 ioda_client = IODAClient()
-ripestat_client = RIPEstatClient()
 
 
 class IODAWindowRequest(BaseModel):
@@ -43,9 +48,28 @@ class DetectRequest(BaseModel):
     signals: list[SignalInput]
 
 
+class SeismicToolRequest(BaseModel):
+    country_iso: str
+    start_iso: str
+    end_iso: str
+    radius_km: int = 500
+    min_magnitude: float = 4.5
+
+
+class CrossBorderRequest(BaseModel):
+    country_iso: str
+    start_ts: int
+    end_ts: int
+
+
+class NewsToolRequest(BaseModel):
+    query: str
+    max_records: int = 5
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
-    return {"status": "ok", "service": "blackwire-worker"}
+    return {"status": "ok", "service": "blackwire-worker", "version": "0.2.0"}
 
 
 @app.post("/etl/ioda-window")
@@ -82,14 +106,7 @@ async def fetch_ioda_window(req: IODAWindowRequest) -> dict[str, Any]:
 
 @app.get("/etl/ripestat-asn/{asn}")
 async def fetch_ripestat_asn(asn: int) -> dict[str, Any]:
-    neighbours = await ripestat_client.get_asn_neighbours(asn)
-    routing = await ripestat_client.get_routing_status(asn)
-    upstreams = extract_upstream_asns(neighbours)
-    return {
-        "asn": asn,
-        "upstream_asns": upstreams,
-        "routing_status": routing.get("data", {}),
-    }
+    return await tool_get_asn_blast_radius(asn)
 
 
 @app.post("/detect/evaluate")
@@ -112,3 +129,42 @@ async def detect_evaluate(req: DetectRequest) -> dict[str, Any]:
         "reason": decision.reason,
         "assessments": [a.__dict__ for a in assessments],
     }
+
+
+# =========================================================
+# 5 Read-Only Forensic Agent Tools
+# =========================================================
+
+@app.get("/tools/asn-blast-radius/{asn}")
+async def get_asn_blast_radius(asn: int) -> dict[str, Any]:
+    return await tool_get_asn_blast_radius(asn)
+
+
+@app.get("/tools/country-cable-risk/{country_iso}")
+async def get_country_cable_risk(country_iso: str) -> dict[str, Any]:
+    return await tool_get_country_cable_risk(country_iso)
+
+
+@app.post("/tools/seismic-hits")
+async def check_seismic_hits(req: SeismicToolRequest) -> dict[str, Any]:
+    return await tool_check_seismic_hits(
+        country_iso=req.country_iso,
+        start_iso=req.start_iso,
+        end_iso=req.end_iso,
+        radius_km=req.radius_km,
+        min_magnitude=req.min_magnitude,
+    )
+
+
+@app.post("/tools/cross-border")
+async def check_cross_border(req: CrossBorderRequest) -> dict[str, Any]:
+    return await tool_check_cross_border_correlation(
+        country_iso=req.country_iso,
+        start_ts=req.start_ts,
+        end_ts=req.end_ts,
+    )
+
+
+@app.post("/tools/news")
+async def search_news(req: NewsToolRequest) -> dict[str, Any]:
+    return await tool_search_recent_news(query=req.query, max_records=req.max_records)
