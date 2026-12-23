@@ -41,9 +41,9 @@ class IODAClient:
             await asyncio.sleep(wait_for)
 
     @retry(
-        stop=stop_after_attempt(3),
+        stop=stop_after_attempt(4),
         wait=wait_exponential(multiplier=2, min=2, max=16),
-        retry=retry_if_exception_type((httpx.TimeoutException, httpx.HTTPStatusError)),
+        retry=retry_if_exception_type((httpx.ConnectError, httpx.TimeoutException, httpx.HTTPStatusError)),
         reraise=True,
     )
     async def _get(self, path: str, params: dict[str, Any]) -> dict[str, Any]:

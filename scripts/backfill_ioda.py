@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import httpx
 from dotenv import load_dotenv
 
 WORKER_DIR = Path(__file__).resolve().parent.parent / "worker"
@@ -113,7 +114,15 @@ async def run_backfill(country: str, days: int, dry_run: bool) -> None:
     clean_list = list(deduped.values())
     print(f"Upserting {len(clean_list)} unique buckets into clean.fct_signals_5m...")
     for batch in batched(clean_list, 200):
-        sb.schema("clean").table("fct_signals_5m").upsert(batch).execute()
+        for attempt in range(1, 5):
+            try:
+                sb.schema("clean").table("fct_signals_5m").upsert(batch).execute()
+                break
+            except (httpx.ConnectError, httpx.TimeoutException) as exc:
+                if attempt == 4:
+                    raise
+                print(f"Transient Supabase network error (attempt {attempt}/4): {exc}; retrying...")
+                await asyncio.sleep(attempt * 2)
 
     # Best-effort Bronze write (requires 'raw' exposed in Supabase API)
     try:
