@@ -3,13 +3,17 @@ from __future__ import annotations
 import logging
 import time
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from app.agent import run_investigation
 from app.clients.ioda import IODAClient, chunk_window
+from app.config import settings
 from app.detector import assess_signal_series, evaluate_corroboration
+from app.grader import grade_incident
 from app.tools import (
     tool_check_cross_border_correlation,
     tool_check_seismic_hits,
@@ -24,8 +28,16 @@ logging.basicConfig(
 )
 logger = logging.getLogger("blackwire.worker")
 
-app = FastAPI(title="Blackwire ETL Worker", version="0.2.0")
+app = FastAPI(title="Blackwire ETL Worker", version="0.3.0")
 ioda_client = IODAClient()
+
+
+def _supabase():
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise HTTPException(status_code=500, detail="Supabase credentials missing in worker .env")
+    from supabase import create_client
+
+    return create_client(settings.supabase_url, settings.supabase_service_role_key)
 
 
 class IODAWindowRequest(BaseModel):
@@ -67,9 +79,22 @@ class NewsToolRequest(BaseModel):
     max_records: int = 5
 
 
+class InvestigateRequest(BaseModel):
+    incident_id: str
+
+
+class SeedIncidentRequest(BaseModel):
+    entity_type: str = "country"
+    entity_id: str = "PK"
+    country_iso: str = "PK"
+    title: str = "Smoke-test incident (PK)"
+    severity_score: float = 42.0
+    corroborated_signals: list[str] = ["bgp", "merit-nt"]
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
-    return {"status": "ok", "service": "blackwire-worker", "version": "0.2.0"}
+    return {"status": "ok", "service": "blackwire-worker", "version": "0.3.0"}
 
 
 @app.post("/etl/ioda-window")
@@ -131,10 +156,6 @@ async def detect_evaluate(req: DetectRequest) -> dict[str, Any]:
     }
 
 
-# =========================================================
-# 5 Read-Only Forensic Agent Tools
-# =========================================================
-
 @app.get("/tools/asn-blast-radius/{asn}")
 async def get_asn_blast_radius(asn: int) -> dict[str, Any]:
     return await tool_get_asn_blast_radius(asn)
@@ -168,3 +189,93 @@ async def check_cross_border(req: CrossBorderRequest) -> dict[str, Any]:
 @app.post("/tools/news")
 async def search_news(req: NewsToolRequest) -> dict[str, Any]:
     return await tool_search_recent_news(query=req.query, max_records=req.max_records)
+
+
+@app.post("/demo/seed-incident")
+async def seed_incident(req: SeedIncidentRequest) -> dict[str, Any]:
+    sb = _supabase()
+    now = datetime.now(timezone.utc)
+    row = {
+        "entity_type": req.entity_type,
+        "entity_id": req.entity_id.upper(),
+        "country_iso": req.country_iso.upper(),
+        "title": req.title,
+        "start_ts": (now - timedelta(hours=3)).isoformat(),
+        "end_ts": (now - timedelta(hours=1)).isoformat(),
+        "severity_score": req.severity_score,
+        "corroborated_signals": req.corroborated_signals,
+        "status": "open",
+        "is_backtest": True,
+    }
+    res = sb.schema("gold").table("incidents").insert(row).execute()
+    return {"inserted": res.data}
+
+
+@app.post("/agent/investigate")
+async def investigate(req: InvestigateRequest) -> dict[str, Any]:
+    sb = _supabase()
+    inc_res = (
+        sb.schema("gold")
+        .table("incidents")
+        .select("*")
+        .eq("incident_id", req.incident_id)
+        .limit(1)
+        .execute()
+    )
+    if not inc_res.data:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    incident = inc_res.data[0]
+
+    outcome = await run_investigation(incident)
+    verdict = outcome["verdict"]
+    case_row = {
+        "incident_id": req.incident_id,
+        "primary_verdict": verdict["primary_verdict"],
+        "confidence": verdict["confidence"],
+        "alternative_hypotheses": verdict.get("alternative_hypotheses", []),
+        "supporting_evidence": verdict.get("supporting_evidence", []),
+        "contradicting_evidence": verdict.get("contradicting_evidence", []),
+        "summary": verdict["summary"],
+        "tool_calls_used": verdict.get("tool_calls_used", len(outcome["trace_json"])),
+        "trace_json": outcome["trace_json"],
+    }
+    sb.schema("gold").table("case_files").upsert(case_row, on_conflict="incident_id").execute()
+    sb.schema("gold").table("incidents").update({"status": "resolved"}).eq(
+        "incident_id", req.incident_id
+    ).execute()
+
+    return {"mode": outcome["mode"], "case_file": case_row}
+
+
+@app.post("/grade/run-48h")
+async def run_48h_grading() -> dict[str, Any]:
+    sb = _supabase()
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=48)).isoformat()
+    incidents = (
+        sb.schema("gold")
+        .table("incidents")
+        .select("*")
+        .lte("start_ts", cutoff)
+        .neq("status", "graded")
+        .execute()
+        .data
+        or []
+    )
+    graded: list[dict[str, Any]] = []
+    for inc in incidents:
+        cf_res = (
+            sb.schema("gold")
+            .table("case_files")
+            .select("primary_verdict")
+            .eq("incident_id", inc["incident_id"])
+            .limit(1)
+            .execute()
+        )
+        verdict = cf_res.data[0]["primary_verdict"] if cf_res.data else "INCONCLUSIVE"
+        score = await grade_incident(inc, verdict)
+        sb.schema("gold").table("scorecard").upsert(score, on_conflict="incident_id").execute()
+        sb.schema("gold").table("incidents").update({"status": "graded"}).eq(
+            "incident_id", inc["incident_id"]
+        ).execute()
+        graded.append(score)
+    return {"graded_count": len(graded), "results": graded}
