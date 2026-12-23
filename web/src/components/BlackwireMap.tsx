@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
+import { Cable, LocateFixed } from "lucide-react";
 import type { IncidentRow } from "@/lib/supabase";
 
 const COUNTRY_COORDS: Record<string, [number, number]> = {
@@ -23,6 +24,8 @@ const COUNTRY_COORDS: Record<string, [number, number]> = {
 };
 
 const CABLE_GEO_URL = "/api/cables";
+const DEFAULT_CENTER: [number, number] = [48, 20];
+const DEFAULT_ZOOM = 2.15;
 
 interface Props {
   incidents: IncidentRow[];
@@ -34,38 +37,45 @@ export function BlackwireMap({ incidents, selectedId, onSelect }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
+  const [showCables, setShowCables] = useState(true);
+  const [cableCount, setCableCount] = useState<number | null>(null);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
-      center: [52, 22],
-      zoom: 2.3,
+      style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+      center: DEFAULT_CENTER,
+      zoom: DEFAULT_ZOOM,
       attributionControl: { compact: true },
     });
 
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
+    map.addControl(
+      new maplibregl.NavigationControl({ showCompass: false }),
+      "bottom-left"
+    );
 
     map.on("load", async () => {
       try {
         const res = await fetch(CABLE_GEO_URL);
         if (!res.ok) return;
         const geojson = await res.json();
+        const count = Array.isArray(geojson?.features) ? geojson.features.length : 0;
+        setCableCount(count);
         map.addSource("subsea-cables", { type: "geojson", data: geojson });
         map.addLayer({
-          id: "subsea-cables-glow",
+          id: "subsea-cables-line",
           type: "line",
           source: "subsea-cables",
           paint: {
-            "line-color": "#0ea5e9",
-            "line-width": 1.6,
-            "line-opacity": 0.45,
+            "line-color": "#0284C7",
+            "line-width": 1.35,
+            "line-opacity": 0.42,
           },
         });
       } catch {
-        // Ignore cable overlay error so base map remains usable
+        // Keep basemap functional if cable feed is temporarily unreachable
       }
     });
 
@@ -80,6 +90,16 @@ export function BlackwireMap({ incidents, selectedId, onSelect }: Props) {
 
   useEffect(() => {
     const map = mapRef.current;
+    if (!map || !map.getLayer("subsea-cables-line")) return;
+    map.setLayoutProperty(
+      "subsea-cables-line",
+      "visibility",
+      showCables ? "visible" : "none"
+    );
+  }, [showCables]);
+
+  useEffect(() => {
+    const map = mapRef.current;
     if (!map) return;
 
     markersRef.current.forEach((m) => m.remove());
@@ -90,15 +110,18 @@ export function BlackwireMap({ incidents, selectedId, onSelect }: Props) {
       const coords = COUNTRY_COORDS[iso];
       if (!coords) continue;
 
+      const isSelected = inc.incident_id === selectedId;
+      const isActive = inc.status === "open" || inc.status === "investigating";
+      const color = isSelected ? "#0284C7" : isActive ? "#E11D48" : "#0F172A";
+
       const el = document.createElement("div");
-      el.className = "blackwire-pin";
-      if (inc.incident_id === selectedId) {
-        el.style.background = "#38bdf8";
-      }
+      el.className = "bw-pin";
+      el.style.backgroundColor = color;
+      el.style.color = color;
       el.title = `${inc.title} (${iso})`;
       el.addEventListener("click", () => {
         onSelect(inc.incident_id);
-        map.flyTo({ center: coords, zoom: 4.5, essential: true });
+        map.flyTo({ center: coords, zoom: 4.5, duration: 900, essential: true });
       });
 
       const marker = new maplibregl.Marker({ element: el })
@@ -108,5 +131,64 @@ export function BlackwireMap({ incidents, selectedId, onSelect }: Props) {
     }
   }, [incidents, selectedId, onSelect]);
 
-  return <div ref={containerRef} className="w-full h-full min-h-[420px]" />;
+  const handleResetView = () => {
+    mapRef.current?.flyTo({
+      center: DEFAULT_CENTER,
+      zoom: DEFAULT_ZOOM,
+      duration: 800,
+      essential: true,
+    });
+  };
+
+  return (
+    <div className="relative w-full h-full min-h-[440px] bg-[#E8EEF3]">
+      <div ref={containerRef} className="w-full h-full min-h-[440px]" />
+
+      {/* Top-left floating map controls */}
+      <div className="absolute top-4 left-4 flex items-center gap-2 z-10">
+        <button
+          type="button"
+          onClick={() => setShowCables((v) => !v)}
+          className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium border bg-white/95 backdrop-blur transition shadow-sm ${
+            showCables
+              ? "border-[#0284C7] text-[#0369A1]"
+              : "border-[#CBD5E1] text-[#475569] hover:text-[#0F172A]"
+          }`}
+        >
+          <Cable className="w-3.5 h-3.5" />
+          <span>Subsea Cables{cableCount ? ` (${cableCount})` : ""}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleResetView}
+          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#CBD5E1] bg-white/95 backdrop-blur text-[#334155] hover:text-[#0F172A] hover:border-[#94A3B8] transition shadow-sm"
+          title="Reset global view"
+        >
+          <LocateFixed className="w-3.5 h-3.5" />
+          <span>Global</span>
+        </button>
+      </div>
+
+      {/* Bottom-right crisp legend */}
+      <div className="absolute bottom-4 right-4 z-10 bg-white/95 backdrop-blur border border-[#E2E6EC] px-3 py-2 shadow-sm flex items-center gap-4 text-[11px] text-[#475569]">
+        <span className="flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7] inline-block" />
+          Selected
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#E11D48] inline-block" />
+          Active
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#0F172A] inline-block" />
+          Resolved
+        </span>
+        <span className="hidden sm:flex items-center gap-1.5 border-l border-[#E2E6EC] pl-3">
+          <span className="w-4 h-0.5 bg-[#0284C7]/60 inline-block" />
+          Fiber routes
+        </span>
+      </div>
+    </div>
+  );
 }

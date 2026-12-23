@@ -4,37 +4,65 @@
 
 html,
 body {
-  background-color: #070b14;
-  color: #e2e8f0;
+  background-color: #f7f8fa;
+  color: #0f172a;
   margin: 0;
   padding: 0;
   overflow-x: hidden;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-@keyframes pulse-ring {
+/* Crisp custom scrollbars for dossier sidebar */
+.bw-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.bw-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.bw-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+.bw-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+@keyframes bw-pulse {
   0% {
-    transform: scale(0.8);
-    opacity: 0.9;
+    transform: scale(0.9);
+    opacity: 0.85;
   }
   100% {
-    transform: scale(2.2);
+    transform: scale(2.4);
     opacity: 0;
   }
 }
 
-.blackwire-pin {
+.bw-pin {
   position: relative;
   width: 14px;
   height: 14px;
-  background: #f43f5e;
-  border: 2px solid #fff;
+  border-radius: 9999px;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
   cursor: pointer;
+  transition: transform 0.15s ease;
 }
 
-.blackwire-pin::after {
+.bw-pin:hover {
+  transform: scale(1.2);
+}
+
+.bw-pin::after {
   content: "";
   position: absolute;
   inset: -4px;
-  border: 2px solid #f43f5e;
-  animation: pulse-ring 1.8s ease-out infinite;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  animation: bw-pulse 2s ease-out infinite;
+}
+
+.maplibregl-ctrl-group {
+  border: 1px solid #e2e6ec !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+  border-radius: 0px !important;
 }
