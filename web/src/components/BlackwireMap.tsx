@@ -43,7 +43,7 @@ export function BlackwireMap({ incidents, selectedId, onSelect }: Props) {
       style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
       center: [52, 22],
       zoom: 2.3,
-      attributionControl: true,
+      attributionControl: { compact: true },
     });
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
