@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  background-color: #070b14;
+  color: #e2e8f0;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+.blackwire-pin {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  background: #f43f5e;
+  border: 2px solid #fff;
+  cursor: pointer;
+}
+
+.blackwire-pin::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid #f43f5e;
+  animation: pulse-ring 1.8s ease-out infinite;
+}
