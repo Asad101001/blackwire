@@ -404,9 +404,9 @@ export function DossierDashboard() {
   }, [selectedCase]);
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-slate-900 flex flex-col">
+    <div className="min-h-screen text-slate-900 flex flex-col">
       {/* Clean Sticky Top Navbar */}
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
+      <header className="sticky top-0 z-30 bw-glass-nav">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
@@ -444,7 +444,7 @@ export function DossierDashboard() {
               type="button"
               onClick={() => loadData(true)}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition cursor-pointer disabled:opacity-60"
+              className="bw-glass-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-800 cursor-pointer disabled:opacity-60"
               title="Refresh data"
             >
               <RefreshCw
@@ -539,7 +539,7 @@ export function DossierDashboard() {
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* LEFT: Contained Map Card (Controls live ABOVE the map — zero overlap) */}
           <div className="lg:col-span-7 bw-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
+            <div className="px-4 py-3 bw-card-header flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900">
                   Global Fiber Network
@@ -552,10 +552,10 @@ export function DossierDashboard() {
                 <button
                   type="button"
                   onClick={() => setShowCables((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer ${
                     showCables
-                      ? "bg-sky-50 border-sky-200 text-sky-800"
-                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                      ? "bw-glass-btn bw-glass-btn-active"
+                      : "bw-glass-btn text-slate-700"
                   }`}
                 >
                   <Cable className="w-3.5 h-3.5" />
@@ -566,7 +566,7 @@ export function DossierDashboard() {
                 <button
                   type="button"
                   onClick={() => setResetSignal((n) => n + 1)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                  className="bw-glass-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700 cursor-pointer"
                   title="Reset map to global view"
                 >
                   <LocateFixed className="w-3.5 h-3.5" />
@@ -592,7 +592,7 @@ export function DossierDashboard() {
             {!selectedIncident ? (
               /* LIST MODE */
               <>
-                <div className="px-4 py-3.5 border-b border-slate-200 space-y-3 bg-white shrink-0">
+                <div className="px-4 py-3.5 bw-card-header space-y-3 shrink-0">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm font-semibold text-slate-900">
                       Outage Reports
@@ -622,12 +622,12 @@ export function DossierDashboard() {
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search country or cause..."
-                      className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-sky-400 transition"
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-white/90 bg-white/65 shadow-inner text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white/90 focus:border-sky-300 transition"
                     />
                   </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto bw-scroll divide-y divide-slate-100">
+                <div className="flex-1 overflow-y-auto bw-scroll divide-y divide-slate-200/55">
                   {loading ? (
                     <div className="p-5 space-y-3">
                       {[1, 2, 3, 4].map((i) => (
@@ -720,7 +720,7 @@ export function DossierDashboard() {
               /* REPORT (DETAIL) MODE */
               <div className="bw-fade-in flex flex-col h-full">
                 {/* Report Header */}
-                <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-white shrink-0">
+                <div className="px-4 py-3 bw-card-header flex items-center justify-between gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setSelectedId(null)}
@@ -733,7 +733,7 @@ export function DossierDashboard() {
                   <button
                     type="button"
                     onClick={copyLink}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition cursor-pointer"
+                    className="bw-glass-btn inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 px-2.5 py-1 rounded-xl cursor-pointer"
                   >
                     {copied ? (
                       <>
@@ -795,7 +795,7 @@ export function DossierDashboard() {
                   </div>
 
                   {/* Most Likely Cause Card */}
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
+                  <div className="bw-subcard p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                         Most likely cause
@@ -837,7 +837,7 @@ export function DossierDashboard() {
 
                   {/* 48-hour Verification Result */}
                   {selectedScore && (
-                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 flex items-start gap-2.5">
+                    <div className="bw-subcard p-3.5 flex items-start gap-2.5">
                       <ShieldCheck className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
                       <div className="space-y-1 min-w-0">
                         <p className="text-xs font-semibold text-slate-900">
@@ -909,7 +909,7 @@ export function DossierDashboard() {
                         <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                           Other possibilities
                         </h4>
-                        <div className="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                        <div className="bw-subcard divide-y divide-slate-200/60 overflow-hidden">
                           {selectedCase.alternative_hypotheses.map(
                             (alt, idx) => {
                               const am =
@@ -921,7 +921,7 @@ export function DossierDashboard() {
                               return (
                                 <div
                                   key={idx}
-                                  className="px-3 py-2.5 bg-white space-y-1"
+                                  className="px-3 py-2.5 space-y-1"
                                 >
                                   <div className="flex items-center justify-between text-xs">
                                     <span className="font-medium text-slate-800">
@@ -950,11 +950,11 @@ export function DossierDashboard() {
                       <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Automated checks run ({readableChecks.length})
                       </h4>
-                      <div className="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                      <div className="bw-subcard divide-y divide-slate-200/60 overflow-hidden">
                         {readableChecks.map((check) => (
                           <div
                             key={check.key}
-                            className="px-3 py-2.5 bg-white flex items-start justify-between gap-3"
+                            className="px-3 py-2.5 flex items-start justify-between gap-3"
                           >
                             <div className="min-w-0">
                               <p className="text-xs font-semibold text-slate-900">

@@ -261,7 +261,7 @@ export function BlackwireMap({
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Unobtrusive bottom-right legend only — zero top-edge collisions */}
-      <div className="pointer-events-none absolute bottom-3 right-3 z-10 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 shadow-sm flex items-center gap-3 text-[11px] font-medium text-slate-600">
+      <div className="pointer-events-none absolute bottom-3 right-3 z-10 bg-white/90 border border-white/95 rounded-xl px-3 py-1.5 shadow-md ring-1 ring-slate-900/5 flex items-center gap-3 text-[11px] font-medium text-slate-600">
         <span className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-sky-600 inline-block" />
           Selected
