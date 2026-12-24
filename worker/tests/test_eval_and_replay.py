@@ -85,11 +85,13 @@ def test_replay_detects_drop_plus_telemetry_gap():
 
 
 def test_replay_ignores_normal_diurnal_cycle():
+    import math
+
     step = 300
     per_day = 288
-    # Repeat a clean 24h day/night pattern for 4 full days
-    day_bgp = [100.0 if (i % per_day) < 144 else 60.0 for i in range(per_day * 4)]
-    day_ping = [50.0 if (i % per_day) < 144 else 30.0 for i in range(per_day * 4)]
+    # Smooth 24h diurnal wave (realistic day/night traffic swing) for 4 days
+    day_bgp = [80.0 + 20.0 * math.sin(2.0 * math.pi * (i % per_day) / per_day) for i in range(per_day * 4)]
+    day_ping = [40.0 + 10.0 * math.sin(2.0 * math.pi * (i % per_day) / per_day) for i in range(per_day * 4)]
     timestamps = [1700000000 + i * step for i in range(len(day_bgp))]
 
     windows = replay_series(

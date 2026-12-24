@@ -59,7 +59,7 @@ async def run_case(case_id: str, tolerance_minutes: float, out_dir: Path) -> Non
 
     for ds in ("bgp", "ping-slash24", "merit-nt"):
         print(f"  Fetching IODA {case['entity_id']} [{ds}] {case['fetch_from']} -> {case['fetch_until']}...")
-        payload = await ioda.fetch_signals_raw(
+        payload = await ioda.fetch_signals(
             case["entity_type"], case["entity_id"], from_unix, until_unix, ds
         )
         ts, vals, step = _extract_series(payload)
