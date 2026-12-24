@@ -56,6 +56,8 @@ def synthesize_deterministic_verdict(
         supporting.append(f"Corroborated signals triggered: {', '.join(corroborated_signals)}")
     if quake_hits > 0:
         supporting.append(f"{quake_hits} M4.5+ seismic event(s) detected within 500 km window")
+    elif seismic.get("status", "ok") != "ok":
+        contradicting.append("Seismic check unavailable, so an earthquake cannot be ruled out")
     else:
         contradicting.append("No M4.5+ seismic event detected near coastal centroid during window")
     if correlated_neighbors:
@@ -66,7 +68,10 @@ def synthesize_deterministic_verdict(
     if news_articles:
         supporting.append(f"{len(news_articles)} GDELT news mention(s) found (secondary clue)")
 
-    if quake_hits > 0 and correlated_neighbors:
+    coastal = bool(cable.get("single_point_of_failure")) or (cable.get("landing_point_count") or 0) > 0
+    border_clear = bool(border.get("neighbors_checked")) and not border.get("correlated_events")
+
+    if quake_hits > 0 and correlated_neighbors and coastal:
         verdict = "SUBSEA_CABLE_FAULT"
         confidence = 0.72
         alts = [{"verdict": "UPSTREAM_TRANSIT_OUTAGE", "likelihood": 0.18, "reason": "Shared regional transit possible"}]
@@ -74,10 +79,14 @@ def synthesize_deterministic_verdict(
         verdict = "UPSTREAM_TRANSIT_OUTAGE"
         confidence = 0.61
         alts = [{"verdict": "LOCAL_ISP_OR_POWER", "likelihood": 0.25, "reason": "Isolated ASN failure possible"}]
-    elif len(correlated_neighbors) >= 2:
+    elif len(correlated_neighbors) >= 2 and spof:
         verdict = "SUBSEA_CABLE_FAULT"
         confidence = 0.64
         alts = [{"verdict": "UPSTREAM_TRANSIT_OUTAGE", "likelihood": 0.24, "reason": "Cross-border transit overlap"}]
+    elif seismic.get("status") == "ok" and quake_hits == 0 and border_clear:
+        verdict = "LOCAL_ISP_OR_POWER"
+        confidence = 0.45
+        alts = [{"verdict": "SUSPECTED_SHUTDOWN", "likelihood": 0.25, "reason": "Telemetry alone cannot separate this from a power failure"}]
     else:
         verdict = "INCONCLUSIVE"
         confidence = 0.35

@@ -17,6 +17,7 @@ class SignalAssessment:
     pct_drop: float | None
     breached: bool
     severe_single: bool
+    gap: bool = False
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ def assess_signal_series(
             pct_drop=None,
             breached=False,
             severe_single=False,
+            gap=len(clean_baseline) >= 4 and bool(tail) and all(v is None for v in tail),
         )
 
     all_breached = True
@@ -95,6 +97,15 @@ def evaluate_corroboration(
     severe_country = [
         a for a in assessments if entity_type == "country" and a.severe_single
     ]
+
+    gaps = [a for a in assessments if a.gap]
+    if breached and gaps:
+        return IncidentDecision(
+            should_open=True,
+            severity_score=min(100.0, round(max(a.pct_drop or 0.0 for a in breached) * 70.0 + 10.0, 1)),
+            corroborated_signals=[a.source for a in breached],
+            reason=f"Drop plus telemetry gap on {', '.join(a.source for a in gaps)}",
+        )
 
     if len(breached) >= 2:
         max_drop = max((a.pct_drop or 0.0) for a in breached)

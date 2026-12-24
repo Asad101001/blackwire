@@ -45,13 +45,8 @@ async def grade_incident(incident: dict[str, Any], primary_verdict: str) -> dict
     start_unix = int(start_dt.timestamp()) - 21600
     end_unix = int(end_dt.timestamp()) + 21600
 
-    event_count = 0
-    try:
-        ioda = IODAClient()
-        payload = await ioda.fetch_outage_events(entity_type, entity_id, start_unix, end_unix)
-        event_count = len(payload.get("data") or [])
-    except Exception as exc:
-        logger.warning("grade_ioda_failed id=%s err=%s", incident.get("incident_id"), exc)
+    payload = await IODAClient().fetch_outage_events(entity_type, entity_id, start_unix, end_unix)
+    event_count = len(payload.get("data") or [])
 
     confirmed, match, notes = classify_grade(primary_verdict, event_count)
     return {

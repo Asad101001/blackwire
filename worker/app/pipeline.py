@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
 import uuid
 from datetime import datetime, timezone
@@ -94,6 +95,27 @@ def flatten_ioda_series(
     return rows, by_source
 
 
+def same_time_baseline(values: list, step: int, recent: int = 6) -> list:
+    """Points within 1h of the same time of day on earlier days; all history if too few."""
+    per_day, width, last = 86400 // step, 3600 // step, len(values) - 1
+    history = values[:-recent]
+    picked = [
+        v for i, v in enumerate(history)
+        if last - i > per_day // 2 and min((last - i) % per_day, -(last - i) % per_day) <= width
+    ]
+    return picked if sum(v is not None for v in picked) >= 4 else history
+
+
+def notify(text: str) -> None:
+    token, chat = os.getenv("TELEGRAM_BOT_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")
+    if not token or not chat:
+        return
+    try:
+        httpx.post(f"https://api.telegram.org/bot{token}/sendMessage", json={"chat_id": chat, "text": text}, timeout=10)
+    except Exception as exc:
+        logger.warning("telegram_failed err=%s", type(exc).__name__)
+
+
 def count_todays_investigations(sb: Any) -> int:
     start_of_day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
     res = (
@@ -170,7 +192,7 @@ async def sync_usgs_quakes(days: int = 7, min_magnitude: float = 4.5) -> dict[st
 
 async def run_poll_cycle(
     countries: list[str] | None = None,
-    lookback_hours: int = 48,
+    lookback_hours: int = 168,
     auto_investigate: bool = True,
 ) -> dict[str, Any]:
     """Execute one full Bronze -> Silver -> Detect -> Cooldown -> Gold -> Agent cycle."""
@@ -194,7 +216,8 @@ async def run_poll_cycle(
         sb.schema("gold")
         .table("incidents")
         .select("incident_id,entity_type,entity_id,start_ts,end_ts,severity_score,status")
-        .limit(100)
+        .order("start_ts", desc=True)
+        .limit(500)
         .execute()
         .data
         or []
@@ -224,7 +247,11 @@ async def run_poll_cycle(
                 vals = by_src.get(ds) or (next(iter(by_src.values()), []))
                 if len(vals) >= 12:
                     recent = vals[-6:]
-                    baseline = vals[:-6]
+                    series = payload.get("data") or []
+                    while series and isinstance(series[0], list):
+                        series = series[0]
+                    step = int(series[0].get("step") or 300) if series else 300
+                    baseline = same_time_baseline(vals, step)
                     assessments.append(assess_signal_series(ds, recent, baseline))
 
             deduped = {
@@ -238,6 +265,11 @@ async def run_poll_cycle(
 
             decision = evaluate_corroboration("country", assessments)
             if not decision.should_open:
+                healthy = [a for a in assessments if a.z_score_mod is not None and not a.breached]
+                if len(healthy) >= 2 and len(healthy) == len(assessments):
+                    sb.schema("gold").table("incidents").update(
+                        {"status": "resolved", "end_ts": datetime.fromtimestamp(end_ts, tz=timezone.utc).isoformat()}
+                    ).eq("entity_id", iso).eq("status", "open").eq("is_backtest", False).execute()
                 continue
 
             now_iso = datetime.fromtimestamp(end_ts, tz=timezone.utc).isoformat()
@@ -264,6 +296,7 @@ async def run_poll_cycle(
             inserted = sb.schema("gold").table("incidents").insert(inc_row).execute().data[0]
             existing.append(inserted)
             opened.append(inserted)
+            notify(f"Blackwire: {iso} disruption, severity {decision.severity_score}. {decision.reason}")
 
             if auto_investigate and investigations_used < settings.agent_daily_cap:
                 outcome = await run_investigation(inserted)

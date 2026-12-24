@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import logging
+import os
+import secrets
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.agent import run_investigation
@@ -30,7 +32,13 @@ logging.basicConfig(
 )
 logger = logging.getLogger("blackwire.worker")
 
-app = FastAPI(title="Blackwire ETL Worker", version="0.4.0")
+def require_key(request: Request, x_api_key: str = Header(default="")) -> None:
+    key = os.getenv("BLACKWIRE_API_KEY", "")
+    if key and request.url.path != "/health" and not secrets.compare_digest(x_api_key.encode(), key.encode()):
+        raise HTTPException(status_code=401, detail="Invalid API key")
+
+
+app = FastAPI(title="Blackwire ETL Worker", version="0.4.0", dependencies=[Depends(require_key)])
 ioda_client = IODAClient()
 
 
@@ -247,9 +255,6 @@ async def investigate(req: InvestigateRequest) -> dict[str, Any]:
         "trace_json": outcome["trace_json"],
     }
     sb.schema("gold").table("case_files").upsert(case_row, on_conflict="incident_id").execute()
-    sb.schema("gold").table("incidents").update({"status": "resolved"}).eq(
-        "incident_id", req.incident_id
-    ).execute()
 
     return {"mode": outcome["mode"], "case_file": case_row}
 
@@ -263,7 +268,7 @@ async def run_48h_grading() -> dict[str, Any]:
         .table("incidents")
         .select("*")
         .lte("start_ts", cutoff)
-        .neq("status", "graded")
+        .eq("status", "resolved")
         .execute()
         .data
         or []
@@ -279,7 +284,11 @@ async def run_48h_grading() -> dict[str, Any]:
             .execute()
         )
         verdict = cf_res.data[0]["primary_verdict"] if cf_res.data else "INCONCLUSIVE"
-        score = await grade_incident(inc, verdict)
+        try:
+            score = await grade_incident(inc, verdict)
+        except Exception as exc:
+            logger.warning("grade_deferred id=%s err=%s", inc["incident_id"], exc)
+            continue
         sb.schema("gold").table("scorecard").upsert(score, on_conflict="incident_id").execute()
         sb.schema("gold").table("incidents").update({"status": "graded"}).eq(
             "incident_id", inc["incident_id"]
@@ -288,7 +297,7 @@ async def run_48h_grading() -> dict[str, Any]:
     return {"graded_count": len(graded), "results": graded}
 class PollCycleRequest(BaseModel):
     countries: list[str] | None = None
-    lookback_hours: int = 48
+    lookback_hours: int = 168
     auto_investigate: bool = True
 
 

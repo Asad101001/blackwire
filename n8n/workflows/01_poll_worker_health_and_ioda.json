@@ -22,9 +22,18 @@
     },
     {
       "parameters": {
-        "url": "http://127.0.0.1:8000/health",
+        "url": "http://worker:8000/health",
         "options": {
           "timeout": 10000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $env.BLACKWIRE_API_KEY }}"
+            }
+          ]
         }
       },
       "name": "Check Worker Health",
@@ -37,16 +46,25 @@
     },
     {
       "parameters": {
-        "url": "http://127.0.0.1:8000/tools/seismic-hits",
+        "url": "http://worker:8000/pipeline/run-cycle",
         "method": "POST",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\"country_iso\":\"PK\",\"start_iso\":\"{{ $now.minus({hours:6}).toISO() }}\",\"end_iso\":\"{{ $now.toISO() }}\"}",
+        "jsonBody": "{}",
         "options": {
-          "timeout": 15000
+          "timeout": 300000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $env.BLACKWIRE_API_KEY }}"
+            }
+          ]
         }
       },
-      "name": "Check USGS Seismic (PK)",
+      "name": "Run Poll Cycle",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -71,7 +89,7 @@
       "main": [
         [
           {
-            "node": "Check USGS Seismic (PK)",
+            "node": "Run Poll Cycle",
             "type": "main",
             "index": 0
           }

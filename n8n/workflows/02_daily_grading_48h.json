@@ -22,10 +22,19 @@
     },
     {
       "parameters": {
-        "url": "http://127.0.0.1:8000/grade/run-48h",
+        "url": "http://worker:8000/grade/run-48h",
         "method": "POST",
         "options": {
           "timeout": 30000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $env.BLACKWIRE_API_KEY }}"
+            }
+          ]
         }
       },
       "name": "Run 48h Grading",

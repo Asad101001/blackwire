@@ -105,8 +105,8 @@ export function DossierDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     const sb = getSupabaseBrowserClient();
     if (!sb) {
@@ -153,9 +153,17 @@ export function DossierDashboard() {
   };
 
   useEffect(() => {
+    const fromLink = window.location.hash.slice(1);
+    if (fromLink) setSelectedId(fromLink);
     loadData();
+    const timer = setInterval(() => loadData(true), 60000);
+    return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (selectedId) window.history.replaceState(null, "", `#${selectedId}`);
+  }, [selectedId]);
 
   const filteredIncidents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -190,10 +198,13 @@ export function DossierDashboard() {
       selectedIncident.entity_id
     : "";
 
-  const gradedCount = Object.keys(scores).length;
-  const verifiedMatches = Object.values(scores).filter(
-    (s) => s.cause_match === "match" || s.cause_match === "partial"
-  ).length;
+  const real = incidents.filter((i) => !i.is_backtest);
+  const openNow = real.filter((i) => i.status === "open");
+  const judged = real
+    .map((i) => scores[i.incident_id])
+    .filter((s) => s && (s.cause_match === "match" || s.cause_match === "mismatch"));
+  const gradedCount = judged.length;
+  const verifiedMatches = judged.filter((s) => s.cause_match === "match").length;
 
   const lastUpdated = incidents[0]?.updated_at
     ? new Date(incidents[0].updated_at).toLocaleString("en-GB", {
@@ -227,13 +238,13 @@ export function DossierDashboard() {
           <div className="flex items-center gap-1.5 tabular-nums">
             <Activity className="w-3.5 h-3.5 text-[#E11D48]" />
             <span className="text-[#64748B] hidden md:inline">Outages</span>
-            <span className="font-semibold font-mono text-[#0F172A]">{incidents.length}</span>
+            <span className="font-semibold font-mono text-[#0F172A]">{real.length}</span>
           </div>
           <div className="flex items-center gap-1.5 tabular-nums">
             <FileSearch className="w-3.5 h-3.5 text-[#0284C7]" />
             <span className="text-[#64748B] hidden md:inline">Investigated</span>
             <span className="font-semibold font-mono text-[#0F172A]">
-              {Object.keys(cases).length}
+              {real.filter((i) => cases[i.incident_id]).length}
             </span>
           </div>
           <div className="flex items-center gap-1.5 tabular-nums">
@@ -250,11 +261,20 @@ export function DossierDashboard() {
         </div>
       </header>
 
+      {!loading && !error && (
+        <p role="status" className="px-5 py-2 text-xs border-b border-[#E2E6EC] bg-white">
+          {openNow.length
+            ? `${openNow.length} live disruption(s) detected.`
+            : "No live disruptions recorded."}
+          {incidents.length > real.length && " Entries marked Simulated are demo data, not real events."}
+        </p>
+      )}
+
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
         {/* Map Canvas */}
         <section className="lg:col-span-7 xl:col-span-8 relative border-b lg:border-b-0 lg:border-r border-[#E2E6EC] min-h-[440px]">
           <BlackwireMap
-            incidents={incidents}
+            incidents={filteredIncidents}
             selectedId={selectedId}
             onSelect={(id) => {
               setSelectedId(id);
@@ -313,7 +333,7 @@ export function DossierDashboard() {
                 </div>
                 <button
                   type="button"
-                  onClick={loadData}
+                  onClick={() => loadData()}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-[#FECDD3] text-[#BE123C] font-medium hover:bg-[#FFE4E6] transition"
                 >
                   <RefreshCw className="w-3 h-3" />
@@ -375,7 +395,7 @@ export function DossierDashboard() {
                         </span>
                         {inc.is_backtest && (
                           <span className="text-[10px] text-[#64748B] border border-[#E2E6EC] px-1.5 py-0.5 bg-[#F8FAFC]">
-                            Case Study
+                            Simulated
                           </span>
                         )}
                       </div>
@@ -410,7 +430,7 @@ export function DossierDashboard() {
                     </span>
                     {selectedIncident.is_backtest && (
                       <span className="text-[10px] text-[#64748B] border border-[#E2E6EC] px-1.5 py-0.5 bg-[#F8FAFC]">
-                        Historical Case Study
+                        Simulated
                       </span>
                     )}
                   </div>

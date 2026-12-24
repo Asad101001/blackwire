@@ -12,6 +12,7 @@ import os
 from typing import Any
 
 import httpx
+import pycountry
 from dotenv import load_dotenv
 
 CABLE_GEO_URL = "https://www.submarinecablemap.com/api/v3/cable/cable-geo.json"
@@ -58,6 +59,19 @@ def parse_cable_rows(geojson: dict[str, Any]) -> list[dict[str, Any]]:
     return list(by_id.values())
 
 
+ALIASES = {"Ivory Coast": "CI", "Turkey": "TR", "Russia": "RU", "Congo, Dem. Rep.": "CD", "Congo, Rep.": "CG"}
+
+
+def country_iso_from_name(name: str) -> str | None:
+    for alias, iso in ALIASES.items():
+        if name.endswith(alias):
+            return iso
+    try:
+        return pycountry.countries.lookup(name.rsplit(",", 1)[-1].strip()).alpha_2
+    except LookupError:
+        return None
+
+
 def parse_landing_point_rows(geojson: dict[str, Any]) -> list[dict[str, Any]]:
     by_id: dict[str, dict[str, Any]] = {}
     for feat in geojson.get("features", []):
@@ -72,6 +86,7 @@ def parse_landing_point_rows(geojson: dict[str, Any]) -> list[dict[str, Any]]:
                 "point_id": key,
                 "name": str(props.get("name") or key),
                 "geom": geom,
+                "country_iso": country_iso_from_name(str(props.get("name") or "")),
             }
     return list(by_id.values())
 
