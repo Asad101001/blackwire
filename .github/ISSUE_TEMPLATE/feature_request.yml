@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest a new signal source, forensic tool, replay case, or UI improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Mention any API rate limits, schema changes, or free-tier constraints.
+    validations:
+      required: true

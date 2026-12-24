@@ -1,48 +1,78 @@
-# Operational Runbook
+# Operational Runbook (`v0.4.0`)
 
 ## 1. Local Environment (Windows 11)
-
-- **RAM / GPU:** Runs comfortably on 16 GB RAM, CPU only (no discrete GPU required).
-- **Recommended tools:** Docker Desktop (or `npx n8n`), Python 3.11+ with `uv`, Git Bash / Windows Terminal (CMD or PowerShell 5.1).
+- **Hardware:** Runs comfortably on 16 GB RAM, CPU only (no GPU required).
+- **Tools:** Docker Desktop, Python 3.11+ with `uv`, Git, Windows CMD / Terminal.
 
 ## 2. First-Time Setup
 
-1. Create a free Supabase project and enable the **PostGIS** extension under *Database -> Extensions*.
-2. Open the Supabase SQL Editor and run `sql/001_init_schema.sql`.
-3. Copy `.env.example` to `.env` and populate:
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY` (keep strictly local; never commit or put in Vercel)
-   - `LLM_API_KEY` (or local Ollama endpoint)
-   - `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` (optional)
-4. Start local services:
-   ```powershell
-   docker compose up -d
+1. Create a free Supabase project, enable **PostGIS**, and run `sql/001_init_schema.sql`.
+2. In Supabase **Settings → API → Exposed schemas**, include `raw`, `clean`, and `gold`.
+3. Copy `.env.example` to `.env` and set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (leave `LLM_API_KEY=` blank unless using a real key).
+4. Run unit tests and import subsea cables:
+   ```cmd
+   cd /d "%USERPROFILE%\Desktop\blackwire\worker"
+   uv sync && uv run pytest
+   uv run python ../scripts/import_cables.py
+   cd ..
    ```
-5. Open n8n at `http://localhost:5678` and import workflows from `n8n/workflows/`.
+5. Start n8n + FastAPI worker via Docker Compose:
+   ```cmd
+   docker compose up --build -d
+   docker compose ps
+   curl http://127.0.0.1:8000/health
+   ```
+6. Open `http://localhost:5678`, finish owner setup, import both files from `n8n\workflows\`, click **Execute workflow** to verify green runs, and toggle **Active** ON.
 
-## 3. Daily Health Checks
+## 3. Routine Control Commands
 
-Query `raw.pipeline_runs` to confirm scheduled polls are succeeding:
-
-```sql
-SELECT source, status, count(*) AS runs, max(finished_at) AS last_run
-FROM raw.pipeline_runs
-WHERE started_at > now() - interval '24 hours'
-GROUP BY source, status
-ORDER BY source, status;
+```cmd
+docker compose logs -f worker   # tail live ETL / detection logs
+docker compose logs -f n8n      # tail n8n scheduler logs
+docker compose stop             # pause containers to free RAM (keeps workflows & data)
+docker compose start            # resume polling later
+docker compose up --build -d    # rebuild worker after pulling code updates
 ```
 
-## 4. Common Issues & Fixes
+*(Never run `docker compose down -v` unless you intentionally want to wipe your n8n account and imported workflows.)*
 
-| Symptom | Likely Cause | Fix |
+## 4. Supabase SQL Health Checks
+
+Check recent pipeline audit logs:
+
+```sql
+SELECT run_id, source, status, rows_in, rows_out, duration_ms, started_at
+FROM raw.pipeline_runs
+ORDER BY started_at DESC
+LIMIT 10;
+```
+
+Check signal coverage per country:
+
+```sql
+SELECT entity_id, COUNT(*) AS buckets, MAX(bucket_ts) AS latest_bucket
+FROM clean.fct_signals_5m
+GROUP BY entity_id
+ORDER BY entity_id;
+```
+
+Check landing-point `country_iso` mapping:
+
+```sql
+SELECT
+  COUNT(*) AS total_points,
+  COUNT(country_iso) AS mapped_points,
+  COUNT(*) - COUNT(country_iso) AS missing_iso,
+  COUNT(DISTINCT country_iso) AS countries
+FROM clean.dim_landing_points;
+```
+
+## 5. Common Issues & Fixes
+
+| Symptom | Cause | Fix |
 | :--- | :--- | :--- |
-| False outages every night | Missing buckets coerced to `0` | Verify Silver transform keeps missing telemetry as `NULL` |
-| IODA HTTP 429 / timeouts | Concurrent calls or < 2s gap | Ensure n8n `Split In Batches` = 1 and sleep >= 2s |
-| Duplicate case files for one event | Flapping network crossing threshold | Verify 6-hour cooldown query in detector before insert |
-| Agent stops running | Daily 10-call cap hit | Normal guardrail; inspect pending queue sorted by `severity_score` |
-| Vercel shows stale timestamps | Laptop asleep / n8n paused | Expected; start Docker and let catch-up job backfill missed window |
-| `git apply` fails with whitespace | Windows CRLF mismatch | Apply patches using `git apply --ignore-whitespace` |
-
-## 5. Safe Full Reprocess
-
-Because `raw.*` is append-only, you can truncate `clean.fct_signals_5m` and re-run the Silver/Gold transform endpoint without re-querying IODA or RIPEstat.
+| `401 Invalid API key` from worker | `BLACKWIRE_API_KEY` set in `.env` without matching header | Ensure `n8n` container passes `x-api-key: ={{ $env.BLACKWIRE_API_KEY }}` |
+| Worker calls OpenAI and logs `401` | Placeholder `LLM_API_KEY=your_llm_api_key` in `.env` | Set `LLM_API_KEY=` and `LLM_MODEL=` blank |
+| `PGRST106: Invalid schema: raw` | `raw` schema not exposed in Supabase API | Add `raw` to Exposed schemas and wait ~10s |
+| Port `8000` already in use | Standalone `uvicorn` still running | Stop local `uvicorn` (`Ctrl+C`) before `docker compose up` |
+| `git apply` whitespace warning | Windows CRLF mismatch | Use `git apply --ignore-whitespace <patch>` |

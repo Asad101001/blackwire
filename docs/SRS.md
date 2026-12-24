@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 
 **System:** Blackwire  
-**Version:** 1.0  
+**Version:** 1.1 (`v0.4.0`)  
 **Companion Docs:** [PRD.md](PRD.md), [SDS.md](SDS.md), [DATA_PIPELINE.md](DATA_PIPELINE.md)
 
 ## 1. System Context
@@ -30,7 +30,7 @@ Blackwire ingests passive, publicly accessible telemetry from six external sourc
 - **FR-06:** The system shall record every ETL execution in `raw.pipeline_runs` with status, row counts, latency, and error message.
 
 ### Detection & Clustering (`FR-07` to `FR-11`)
-- **FR-07:** The system shall compute rolling baselines per `(entity_type, entity_id, source)` using a trailing 14-day same-hour-of-week median and MAD (Median Absolute Deviation).
+- **FR-07:** The system shall compute rolling baselines per `(entity_type, entity_id, source)` using a 7-day same-time-of-day median (14-day same-hour-of-week targeted in Phase 2) and MAD (Median Absolute Deviation).
 - **FR-08:** The system shall open an incident only when **>= 2 independent signals** breach threshold across 3 consecutive buckets, OR a single country-level signal drops > 60%.
 - **FR-09:** The system shall suppress duplicate incident creation for the same `(entity_type, entity_id)` within a 6-hour cooldown window.
 - **FR-10:** The system shall cluster simultaneous ASN drops that share a common upstream transit ASN (via RIPEstat `asn-neighbours`) into a single parent incident.
@@ -45,7 +45,7 @@ Blackwire ingests passive, publicly accessible telemetry from six external sourc
 
 ### Grading & Public Presentation (`FR-17` to `FR-20`)
 - **FR-17:** A daily n8n job shall re-evaluate incidents older than 48 hours against IODA `gtr` and Cloudflare Radar `VERIFIED` annotations and write results to `gold.scorecard`.
-- **FR-18:** The web app shall expose a dark-mode global map with subsea cable layers and clickable incident markers.
+- **FR-18:** The web app shall expose a light-theme global map with subsea cable layers and clickable incident markers.
 - **FR-19:** Each incident page shall show synchronized multi-signal charts, the causal fault tree, evidence citations, and grading outcome (if completed).
 - **FR-20:** The public frontend shall read only from `gold` views using Supabase's anonymous key under read-only Row Level Security (RLS).
 

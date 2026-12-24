@@ -1,0 +1,26 @@
+name: Bug report
+description: Report broken ingestion, false alarms, grading errors, or UI issues.
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Briefly describe the bug and which component is affected (worker, n8n, SQL, web).
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run ...
+        2. Check ...
+        3. See error ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots (redact secrets!)
+      description: Never paste real Supabase keys, LLM keys, or Telegram tokens.

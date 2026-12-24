@@ -1,8 +1,8 @@
 # Product Requirements Document (PRD)
 
 **Product Name:** Blackwire  
-**Version:** 1.0 (MVP Specification)  
-**Status:** Approved for Build  
+**Version:** 1.1 (`v0.4.0` MVP Live)  
+**Status:** MVP Deployed — See [ROADMAP.md](ROADMAP.md) for Phase 2  
 **Owner:** Asad (`Asad101001`)
 
 ## 1. Problem Statement
@@ -39,11 +39,11 @@ Blackwire is an autonomous, public internet-outage forensics platform that:
 - Curated watchlist of **15 countries** and **10 major cloud/telecom ASNs**.
 - Historical backfill of **8-10 documented historic outages** (2022-2026) from IODA so the app launches with real case files on day one.
 - Medallion ETL pipeline (`raw` -> `clean` -> `gold`) in Supabase Postgres/PostGIS.
-- Deterministic anomaly detector using trailing 14-day rolling median/MAD Z-scores + corroboration gate + 6-hour deduplication cooldown.
+- Deterministic anomaly detector using 7-day same-time-of-day rolling median/MAD Z-scores (14-day target in Phase 2) + corroboration gate + 6-hour deduplication cooldown.
 - Bounded forensic agent with 5 deterministic lookup tools and strict JSON verdict contract.
 - Local **n8n** orchestration for scheduled polling, agent dispatch, Telegram alerts (optional), and the 48-hour grading loop.
 - Public **Next.js + MapLibre GL** web app deployed on Vercel showing:
-  - Dark-mode global map with TeleGeography subsea cable overlays and pulsing incident markers.
+  - Light-theme global map with TeleGeography subsea cable overlays and pulsing incident markers.
   - Incident detail view with synchronized multi-signal chart, ranked hypotheses, supporting/contradicting evidence, and `INCONCLUSIVE` support.
   - Public scorecard showing pipeline health and backtest/live grading accuracy.
 

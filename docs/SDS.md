@@ -1,7 +1,7 @@
 # Software Design Specification (SDS)
 
 **System:** Blackwire  
-**Version:** 1.0  
+**Version:** 1.1 (`v0.4.0`)  
 **SQL Implementation:** [sql/001_init_schema.sql](../sql/001_init_schema.sql)
 
 ## 1. Component Design
@@ -12,7 +12,7 @@
 | **ETL & Math Worker** | Python 3.11 + FastAPI + `uv` | External API ingestion, Bronze->Silver->Gold transforms, MAD Z-score detection, 5 agent tool endpoints |
 | **Agent Runner** | Python module inside worker | Bounded ReAct/function-calling loop (max 5 tool calls, 1 JSON verdict pass) |
 | **Warehouse** | Supabase (Postgres + PostGIS) | Medallion storage, geospatial cable/quake joins, RLS-protected public views |
-| **Public UI** | Next.js (App Router) + MapLibre GL on Vercel | Dark map, cable overlays, incident timelines, fault-tree cards, public scorecard |
+| **Public UI** | Next.js 15 (App Router) + MapLibre GL on Vercel | Light-theme Swiss cartography map, cable overlays, incident timelines, fault-tree cards, public scorecard |
 
 ## 2. Medallion Data Model
 
@@ -25,7 +25,7 @@
 For each entity `e` and signal `s` at bucket `t`:
 
 1. **Lag guard:** Exclude the newest incomplete interval (typically last 10-20 minutes depending on source).
-2. **Same-hour-of-week baseline:** Collect values for `(e, s)` matching `(day_of_week(t), hour(t))` over the trailing 14-day window (fallback to trailing 24-hour median if < 4 historic samples exist during initial backfill).
+2. **Same-hour-of-week baseline:** Collect values for `(e, s)` matching `(day_of_week(t), hour(t))` over the trailing 7-day window (168h live default; 14-day window planned) (fallback to trailing 24-hour median if < 4 historic samples exist during initial backfill).
 3. **Modified Z-score (MAD):**
    ```text
    median_b = median(baseline)

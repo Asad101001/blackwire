@@ -1,29 +1,23 @@
-# Build Roadmap (4-Week MVP)
+# Roadmap
 
-## Week 1 — Foundation & Backfill
-- [ ] Apply `sql/001_init_schema.sql` to Supabase (PostGIS enabled).
-- [ ] Write `scripts/import_cables.py` to load TeleGeography GeoJSON into `clean.dim_cables` & `clean.dim_landing_points`.
-- [ ] Build FastAPI IODA + RIPEstat extractor writing unmodified JSON to `raw.*`.
-- [ ] Backfill 8 documented historical outages (chunked <= 31 days per IODA request).
-- **Exit Criteria:** `raw.*` and `clean.fct_signals_5m` populated cleanly with zero duplicate rows.
+## MVP (Weeks 1–4) — Completed (`v0.4.0`)
 
-## Week 2 — Detection & Topology Clustering
-- [ ] Implement rolling 14-day same-hour-of-week MAD Z-score detector in Python.
-- [ ] Add corroboration gate (>= 2 signals OR > 60% single country drop) + 6-hour cooldown.
-- [ ] Add RIPEstat `asn-neighbours` blast-radius clustering.
-- [ ] Run detector **blind** across all 8 backfilled outages.
-- **Exit Criteria:** Backfilled outages trigger cleanly with zero flapping duplicates and zero LLM calls.
+- [x] Supabase Postgres + PostGIS medallion schema (`raw`, `clean`, `gold`) with read-only RLS.
+- [x] TeleGeography cable importer (`715` cables, `1,930` landing points, `1,889` mapped to `country_iso`).
+- [x] Keyless IODA & RIPEstat clients with retry handling and historical backfill script.
+- [x] Zero-LLM MAD Z-score detector, 7-day same-time-of-day baseline, telemetry-gap handling, and auto-resolve.
+- [x] End-to-end `POST /pipeline/run-cycle`, USGS M4.5+ sync, `raw.pipeline_runs` audit log, and clustering library.
+- [x] Bounded 5-tool forensic agent with deterministic fallback and deferred 48h grading retry.
+- [x] Local Docker Compose `n8n` + FastAPI worker verified end-to-end (`20/20` pytest passing).
+- [x] Light-theme Next.js 15 + MapLibre GL dashboard live on Vercel (`Simulated` labels, map filters, auto-refresh, hash links).
+- [x] Repo polish: MIT `LICENSE`, `.editorconfig`, CI workflow (`pytest` + `tsc`), `CHANGELOG.md`, updated docs.
 
-## Week 3 — Agent & n8n Orchestration
-- [ ] Expose the 5 deterministic Python tools behind FastAPI `/tools/*`.
-- [ ] Implement bounded agent runner (max 5 tool calls, strict JSON contract, `INCONCLUSIVE` fallback).
-- [ ] Wire local n8n cron workflows: 15m IODA, 60m Radar/USGS, weekly topology, daily 48h grading loop.
-- [ ] Export workflows to `n8n/workflows/`.
-- **Exit Criteria:** End-to-end incident detection -> investigation -> scorecard update runs hands-free.
+## Phase 2 — Credibility & Depth (Next)
 
-## Week 4 — Public Dashboard & Launch
-- [ ] Build Next.js + MapLibre GL frontend on Vercel reading `gold.*` via Supabase anon key.
-- [ ] Add dark basemap, subsea cable layer, pulsing incident pins, multi-signal chart, and fault-tree card.
-- [ ] Add public accuracy scorecard and `last_synced_at` pipeline status badge.
-- [ ] Publish benchmark results (8 blind historical outages) for LinkedIn post.
-- **Exit Criteria:** Live public Vercel URL stays online with laptop powered off.
+- [ ] **Real outage replay:** Replay documented events (e.g., Tonga 2022, Red Sea 2024) through the detector with reproducible benchmarks.
+- [ ] **Independent evaluation:** Ingest Cloudflare Radar `VERIFIED` outage annotations and publish precision, recall, and detection delay (replacing IODA self-grading).
+- [ ] **Incident signal charts:** Plot 5-minute signal series vs. same-time-of-day baseline inside the case dossier.
+- [ ] **Pakistan-first ASN polling:** Poll major PK ASNs (e.g., PTCL, Transworld, Nayatel) and wire `find_shared_upstream_clusters` into the live poll cycle.
+- [ ] **Async DB hygiene:** Move synchronous Supabase calls off the FastAPI event loop via `asyncio.to_thread`.
+- [ ] **Optional cloud scheduler:** Re-introduce a `uv`-based scheduled cloud job if 24/7 polling is needed with Docker turned off.
+- [ ] **Remaining cable aliases:** Map the final 41 small-territory landing points in `scripts/import_cables.py`.

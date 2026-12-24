@@ -1,60 +1,40 @@
-# Forensic Agent Specification
+# Forensic Agent Specification (`v0.4.0`)
 
 ## 1. Design Principles
 
-- **Deterministic first:** The agent never runs raw detection. It investigates only corroborated incidents pushed by n8n.
-- **Strictly bounded:** Maximum **5 tool calls** and **1 final synthesis pass** per incident.
-- **Evidence over eloquence:** Every claim must cite a tool output or numeric reading returned during the session.
-- **Honest uncertainty:** Returning `INCONCLUSIVE` is explicitly preferred over guessing when signals conflict.
+- **Deterministic first:** Detection runs with **0 LLM calls**. Investigation runs only on corroborated incidents.
+- **Strictly bounded:** Maximum **5 read-only tool calls** and **1 synthesis pass** per incident (daily cap controlled by `AGENT_DAILY_CAP`, default `10`).
+- **Safe fallback:** When `LLM_API_KEY` is blank or the LLM fails, `synthesize_deterministic_verdict` produces a reproducible fault-tree verdict.
+- **Honest uncertainty:** `INCONCLUSIVE` is preferred over forced attribution when evidence is weak or feeds are unavailable.
 
-## 2. Tool Inventory (Read-Only)
+## 2. Read-Only Tool Inventory
 
-All 5 tools are exposed locally by the FastAPI worker (`POST /tools/<name>`):
+Implemented in `worker/app/tools.py` and exposed under `POST /tools/*`:
 
 | Tool | Inputs | Returns |
 | :--- | :--- | :--- |
-| `get_asn_blast_radius` | `asn`, `start_ts`, `end_ts` | `%` prefixes withdrawn, upstream provider status, sibling ASNs failing |
-| `get_country_cable_risk` | `country_iso` | Active cable count, cable names, `single_point_of_failure` boolean |
-| `check_seismic_and_storm_hits` | `country_iso`, `start_ts`, `end_ts` | Nearby M4.5+ quakes within 300 km of landing stations (`-6h` to `+1h`) |
-| `check_cross_border_correlation` | `country_iso`, `start_ts`, `end_ts` | Neighboring countries sharing a cable that dipped within +/- 15 min |
-| `search_recent_news` | `entity_name`, `start_ts`, `end_ts` | Up to 5 GDELT headline snippets (marked secondary/unverified) |
+| `get_asn_blast_radius` | `asn`, `start_ts`, `end_ts` | Upstream provider count/info from RIPEstat |
+| `get_country_cable_risk` | `country_iso` | Landing-point count & `single_point_of_failure` flag |
+| `check_seismic_and_storm_hits` | `country_iso`, `start_ts`, `end_ts` | Nearby M4.5+ USGS quakes and feed `status` |
+| `check_cross_border_correlation` | `country_iso`, `start_ts`, `end_ts` | Neighboring countries checked and correlated events |
+| `search_recent_news` | `entity_name`, `start_ts`, `end_ts` | Secondary/unverified GDELT headline clues |
 
-## 3. Verdict Taxonomy
+## 3. Deterministic Fallback Rules (`v0.4.0`)
 
-| Verdict | Typical Evidence Signature |
-| :--- | :--- |
-| `SUBSEA_CABLE_FAULT` | Multi-country or coastal corridor drop, low cable redundancy, optional nearby seismic event, domestic peers intact |
-| `UPSTREAM_TRANSIT_OUTAGE` | >= 3 unrelated ASNs drop together while sharing a common upstream provider |
-| `LOCAL_ISP_OR_POWER` | Isolated ASN drop; competing ASNs in the same country remain healthy |
-| `SUSPECTED_SHUTDOWN` | Abrupt synchronized country-wide drop across independent carriers with zero seismic/cable clues |
-| `BGP_ROUTE_LEAK_OR_HIJACK` | Sudden anomalous origin-ASN shift rather than pure route withdrawal |
-| `INCONCLUSIVE` | Conflicting, missing, or insufficient corroborating evidence |
+| Condition | Verdict | Confidence |
+| :--- | :--- | :--- |
+| Quake hits > 0 **and** correlated neighbors **and** coastal cable presence | `SUBSEA_CABLE_FAULT` | `0.72` |
+| ASN incident with `upstream_count <= 2` | `UPSTREAM_TRANSIT_OUTAGE` | `0.61` |
+| `>= 2` correlated neighbors **and** `single_point_of_failure = true` | `SUBSEA_CABLE_FAULT` | `0.64` |
+| Seismic feed ok, 0 quakes, neighbors checked & clear | `LOCAL_ISP_OR_POWER` | `0.45` |
+| Anything else (including unavailable seismic feed) | `INCONCLUSIVE` | `0.35` |
 
-## 4. Strict Output JSON Contract
+## 4. Incident Lifecycle
 
-```json
-{
-  "incident_id": "uuid",
-  "primary_verdict": "SUBSEA_CABLE_FAULT",
-  "confidence": 0.72,
-  "alternative_hypotheses": [
-    { "verdict": "UPSTREAM_TRANSIT_OUTAGE", "likelihood": 0.20, "reason": "Partial overlap on transit AS..." }
-  ],
-  "supporting_evidence": [
-    "2 neighboring countries sharing the same subsea corridor dipped within 10 minutes",
-    "Country has only 2 active landing cables (single_point_of_failure = true)"
-  ],
-  "contradicting_evidence": [
-    "No M4.5+ seismic activity detected within 300 km during window"
-  ],
-  "summary": "Short 2-3 sentence plain-English forensic briefing grounded strictly in tool outputs.",
-  "tool_calls_used": 4
-}
-```
+- **`open`** — Newly corroborated outage. Investigating does **not** close the incident.
+- **`resolved`** — Marked resolved by `run_poll_cycle` once signals recover across healthy buckets.
+- **`graded`** — Marked graded only after `grade_incident` succeeds against a `resolved` incident older than 48 hours. If the external check throws an error, grading is deferred.
 
-## 5. Guardrails & Daily Cap
+## 5. Output Contract (`gold.case_files`)
 
-- Hard cap of **10 agent investigations per UTC day** enforced in n8n / worker config.
-- Priority queue orders pending incidents by `severity_score DESC`.
-- Reject and fall back to `INCONCLUSIVE` if the model outputs invalid JSON after 1 schema-repair retry.
-- Store the complete tool call transcript in `gold.case_files.trace_json` for debugging and auditability.
+Stores `primary_verdict`, `confidence` (`0.0–1.0`), `alternative_hypotheses`, `supporting_evidence`, `contradicting_evidence`, `summary`, `tool_calls_used`, and full `trace_json`.
