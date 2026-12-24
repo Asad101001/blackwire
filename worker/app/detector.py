@@ -95,7 +95,9 @@ def evaluate_corroboration(
     """Apply the zero-LLM corroboration gate across independent signal assessments."""
     breached = [a for a in assessments if a.breached]
     severe_country = [
-        a for a in assessments if entity_type == "country" and a.severe_single
+        a
+        for a in assessments
+        if entity_type == "country" and a.severe_single and a.source in ("bgp", "ping-slash24")
     ]
 
     gaps = [a for a in assessments if a.gap]
