@@ -16,6 +16,8 @@ from app.clients.ioda import IODAClient, chunk_window
 from app.config import settings
 from app.detector import assess_signal_series, evaluate_corroboration
 from app.clustering import find_shared_upstream_clusters
+from app.evaluation import compute_detection_metrics
+from app.replay import HISTORICAL_CASES
 from app.grader import grade_incident
 from app.pipeline import run_poll_cycle, sync_usgs_quakes
 from app.tools import (
@@ -38,7 +40,7 @@ def require_key(request: Request, x_api_key: str = Header(default="")) -> None:
         raise HTTPException(status_code=401, detail="Invalid API key")
 
 
-app = FastAPI(title="Blackwire ETL Worker", version="0.4.0", dependencies=[Depends(require_key)])
+app = FastAPI(title="Blackwire ETL Worker", version="0.5.0", dependencies=[Depends(require_key)])
 ioda_client = IODAClient()
 
 
@@ -327,3 +329,64 @@ async def detect_cluster_upstreams(req: ClusterRequest) -> dict[str, Any]:
         min_cluster_size=req.min_cluster_size,
     )
     return {"cluster_count": len(clusters), "clusters": clusters}
+
+
+class ScoreWindowsRequest(BaseModel):
+    detected_windows: list[dict[str, Any]]
+    ground_truth_windows: list[dict[str, Any]]
+    tolerance_minutes: float = 60.0
+
+
+@app.get("/replay/cases")
+async def list_replay_cases() -> dict[str, Any]:
+    return {"case_count": len(HISTORICAL_CASES), "cases": list(HISTORICAL_CASES.values())}
+
+
+@app.post("/etl/sync-radar")
+async def etl_sync_radar(
+    hours: int = 48,
+    location: str | None = None,
+) -> dict[str, Any]:
+    radar = CloudflareRadarClient()
+    if not radar.configured:
+        return {
+            "status": "skipped",
+            "reason": "CLOUDFLARE_RADAR_TOKEN is not configured in .env",
+            "rows_out": 0,
+        }
+    end_dt = datetime.now(timezone.utc)
+    start_dt = end_dt - timedelta(hours=max(1, min(hours, 720)))
+    res = await radar.fetch_outage_annotations(
+        date_start=start_dt.isoformat().replace("+00:00", "Z"),
+        date_end=end_dt.isoformat().replace("+00:00", "Z"),
+        location=location,
+    )
+    annotations = res.get("annotations") or []
+    sb = _supabase()
+    rows = [
+        {
+            "annotation_id": a["annotation_id"],
+            "country_iso": a["country_iso"],
+            "start_ts": a["start_ts"],
+            "end_ts": a["end_ts"],
+            "outage_cause": a["outage_cause"],
+            "outage_type": a["outage_type"],
+            "verified": a["verified"],
+            "raw_payload": a["raw_payload"],
+        }
+        for a in annotations
+    ]
+    if rows:
+        sb.schema("raw").table("raw_radar_annotations").upsert(
+            rows, on_conflict="annotation_id"
+        ).execute()
+    return {"status": "ok", "rows_out": len(rows), "annotations": annotations}
+
+
+@app.post("/eval/score-windows")
+async def eval_score_windows(req: ScoreWindowsRequest) -> dict[str, Any]:
+    return compute_detection_metrics(
+        detected_windows=req.detected_windows,
+        ground_truth_windows=req.ground_truth_windows,
+        tolerance_minutes=req.tolerance_minutes,
+    )

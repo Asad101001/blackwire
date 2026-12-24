@@ -7,10 +7,10 @@ Correlates BGP routing signals, active probing, subsea cable geography, and seis
 
 <p>
   <a href="https://blackwire-nine.vercel.app/"><img alt="Live Demo" src="https://img.shields.io/badge/Live%20Demo-Vercel-0284c7?style=for-the-badge&logo=vercel&logoColor=white" /></a>
-  <img alt="Version" src="https://img.shields.io/badge/worker-v0.4.0-0f172a?style=for-the-badge" />
+  <img alt="Version" src="https://img.shields.io/badge/worker-v0.5.0-0f172a?style=for-the-badge" />
   <img alt="Orchestrator" src="https://img.shields.io/badge/n8n-Docker%20Compose-ea4b71?style=for-the-badge&logo=n8n&logoColor=white" />
   <img alt="Database" src="https://img.shields.io/badge/Supabase-Postgres%20%2B%20PostGIS-3ecf8e?style=for-the-badge&logo=supabase&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/pytest-20%20passing-22c55e?style=for-the-badge&logo=pytest&logoColor=white" />
+  <img alt="Tests" src="https://img.shields.io/badge/pytest-26%20passing-22c55e?style=for-the-badge&logo=pytest&logoColor=white" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-64748b?style=for-the-badge" />
 </p>
 

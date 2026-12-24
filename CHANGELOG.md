@@ -3,6 +3,17 @@
 All notable changes to Blackwire are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.5.0] — 2026-12-24
+### Added
+- Optional Cloudflare Radar Outage Annotations client (`worker/app/clients/radar.py`) and `POST /etl/sync-radar`.
+- Evaluation metrics module (`worker/app/evaluation.py`) computing precision, recall, F1, detection delay, and conservative Radar cause mapping (`POST /eval/score-windows`).
+- Blind causal historical outage replay engine (`worker/app/replay.py`) with 4 documented cases (`tonga_2022`, `red_sea_2024_eg`, `sudan_2024_feb`, `pakistan_2022_aug`), `GET /replay/cases`, and CLI runner (`scripts/replay_outage.py`).
+- Six new unit tests in `worker/tests/test_eval_and_replay.py` (**26 tests total**).
+
+### Changed
+- `worker/app/grader.py`: prefers independent Cloudflare Radar annotations when `CLOUDFLARE_RADAR_TOKEN` is configured; explicitly labels IODA fallback as non-independent.
+- `worker/app/main.py`: bumped worker version to `0.5.0`.
+
 ## [0.4.0] — 2026-12-24
 ### Added
 - End-to-end medallion orchestration (`POST /pipeline/run-cycle`) in `worker/app/pipeline.py` with `raw.pipeline_runs` audit logging.

@@ -14,8 +14,8 @@
 
 ## Phase 2 — Credibility & Depth (Next)
 
-- [ ] **Real outage replay:** Replay documented events (e.g., Tonga 2022, Red Sea 2024) through the detector with reproducible benchmarks.
-- [ ] **Independent evaluation:** Ingest Cloudflare Radar `VERIFIED` outage annotations and publish precision, recall, and detection delay (replacing IODA self-grading).
+- [x] **Real outage replay:** Built blind causal replay engine (`worker/app/replay.py`) and CLI (`scripts/replay_outage.py`) for Tonga 2022, Red Sea 2024, Sudan 2024, and Pakistan 2022.
+- [x] **Independent evaluation:** Added Cloudflare Radar client, `grader.py` Radar-first lookup, and precision/recall/delay scoring (`worker/app/evaluation.py`). Add `CLOUDFLARE_RADAR_TOKEN` to `.env` to activate live Radar grading.
 - [ ] **Incident signal charts:** Plot 5-minute signal series vs. same-time-of-day baseline inside the case dossier.
 - [ ] **Pakistan-first ASN polling:** Poll major PK ASNs (e.g., PTCL, Transworld, Nayatel) and wire `find_shared_upstream_clusters` into the live poll cycle.
 - [ ] **Async DB hygiene:** Move synchronous Supabase calls off the FastAPI event loop via `asyncio.to_thread`.
