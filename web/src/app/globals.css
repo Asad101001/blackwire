@@ -9,139 +9,125 @@ body {
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  /* Soft multi-pool ambient backdrop so translucent glass cards visibly refract color & depth */
-  background-color: #eaf2fb;
+  /* Crisp Apple-style pearl canvas with soft sky & lavender depth */
+  background-color: #eef3f9;
   background-image:
-    radial-gradient(at 8% 6%, rgba(56, 189, 248, 0.28) 0px, transparent 42%),
-    radial-gradient(at 88% 10%, rgba(99, 102, 241, 0.16) 0px, transparent 40%),
-    radial-gradient(at 78% 82%, rgba(14, 165, 233, 0.22) 0px, transparent 44%),
-    radial-gradient(at 18% 88%, rgba(45, 212, 191, 0.18) 0px, transparent 40%),
-    linear-gradient(145deg, #f3f7fc 0%, #e5eef8 52%, #edf3fa 100%);
+    radial-gradient(at 0% 0%, rgba(125, 211, 252, 0.24) 0px, transparent 48%),
+    radial-gradient(at 100% 0%, rgba(165, 180, 252, 0.18) 0px, transparent 46%),
+    radial-gradient(at 55% 100%, rgba(186, 230, 253, 0.22) 0px, transparent 50%),
+    linear-gradient(180deg, #f7f9fc 0%, #edf2f8 100%);
   background-attachment: fixed;
 }
 
-/* Sticky glossy top bar — blurs ambient page mesh, never lags over WebGL */
-.bw-glass-nav {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(248, 251, 255, 0.56) 100%
-  );
-  backdrop-filter: blur(22px) saturate(190%);
-  -webkit-backdrop-filter: blur(22px) saturate(190%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.85);
+/* Sticky Apple-style translucent white navbar */
+.bw-nav-glass {
+  background: rgba(255, 255, 255, 0.66);
+  backdrop-filter: blur(26px) saturate(210%);
+  -webkit-backdrop-filter: blur(26px) saturate(210%);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
   box-shadow:
-    inset 0 -1px 0 rgba(148, 163, 184, 0.2),
-    0 6px 24px -10px rgba(15, 23, 42, 0.12);
+    inset 0 -1px 0 rgba(255, 255, 255, 0.8),
+    0 1px 0 rgba(15, 23, 42, 0.03);
 }
 
-/* Primary Liquid Glass card surface (specular top rim + layered depth + translucency) */
-.bw-card {
-  position: relative;
-  background: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.74) 0%,
-    rgba(248, 251, 255, 0.52) 55%,
-    rgba(241, 247, 254, 0.44) 100%
-  );
-  backdrop-filter: blur(20px) saturate(185%);
-  -webkit-backdrop-filter: blur(20px) saturate(185%);
-  border: 1px solid rgba(255, 255, 255, 0.86);
-  border-radius: 1.25rem;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    inset 0 -1px 0 rgba(148, 163, 184, 0.16),
-    0 12px 32px -14px rgba(15, 23, 42, 0.16),
-    0 2px 6px rgba(15, 23, 42, 0.04);
-  transition: box-shadow 180ms ease, transform 180ms ease;
-}
-
-/* Subtle glossy header strip inside Map / Report cards */
-.bw-card-header {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.68) 0%,
-    rgba(255, 255, 255, 0.36) 100%
-  );
-  border-bottom: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow: inset 0 -1px 0 rgba(148, 163, 184, 0.18);
-}
-
-/* Nested lightweight glossy subcard — NO nested backdrop-filter for 60fps smoothness */
-.bw-subcard {
-  background: linear-gradient(
-    160deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(241, 246, 252, 0.56) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 0.9rem;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 2px 8px -4px rgba(15, 23, 42, 0.09);
-}
-
-/* Glossy interactive pill / button */
-.bw-glass-btn {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.86) 0%,
-    rgba(241, 246, 252, 0.68) 100%
-  );
+/* Contained rounded card shell (clean shadow separation, zero heavy blur on WebGL wrapper) */
+.bw-shell-card {
+  background: rgba(255, 255, 255, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 1.5rem;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 1px 3px rgba(15, 23, 42, 0.08),
-    0 0 0 1px rgba(148, 163, 184, 0.22);
-  transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+    0 0 0 1px rgba(15, 23, 42, 0.055),
+    0 12px 34px -14px rgba(15, 23, 42, 0.14),
+    0 2px 6px rgba(15, 23, 42, 0.04);
 }
 
-.bw-glass-btn:hover {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(241, 246, 252, 0.82) 100%
-  );
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 4px 10px -2px rgba(15, 23, 42, 0.12),
-    0 0 0 1px rgba(14, 165, 233, 0.3);
-  transform: translateY(-1px);
+/* Sticky frosted sheet header inside the right report/list card */
+.bw-sheet-header {
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
 }
 
-.bw-glass-btn:active {
-  transform: scale(0.98);
-}
-
-/* Active sky-tinted Liquid Glass button */
-.bw-glass-btn-active {
-  background: linear-gradient(
-    180deg,
-    rgba(224, 242, 254, 0.92) 0%,
-    rgba(186, 230, 253, 0.72) 100%
-  );
+/* Floating white Apple-Maps-style frosted pill directly over the map canvas */
+.bw-map-pill {
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(20px) saturate(200%);
+  -webkit-backdrop-filter: blur(20px) saturate(200%);
   border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 0 0 1px rgba(15, 23, 42, 0.06),
+    0 6px 20px -6px rgba(15, 23, 42, 0.18);
+  transition: transform 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.bw-map-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.9);
+  transform: translateY(-0.5px);
+}
+
+.bw-map-pill-btn:active {
+  transform: scale(0.97);
+}
+
+.bw-map-pill-active {
+  background: rgba(224, 242, 254, 0.84);
   color: #0369a1;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 2px 8px -2px rgba(2, 132, 199, 0.24),
-    0 0 0 1px rgba(56, 189, 248, 0.42);
+    0 0 0 1px rgba(2, 132, 199, 0.28),
+    0 6px 18px -6px rgba(2, 132, 199, 0.25);
 }
 
-/* Smooth lightweight transitions for case rows */
+/* Crisp Apple-style grouped white surface inside the right sheet */
+.bw-group {
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 1rem;
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.05),
+    0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+/* Tactile white pill button (navbar / report controls) */
+.bw-pill-btn {
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 0 0 1px rgba(15, 23, 42, 0.07),
+    0 1px 3px rgba(15, 23, 42, 0.06);
+  transition: transform 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.bw-pill-btn:hover {
+  background: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 0 0 1px rgba(15, 23, 42, 0.11),
+    0 3px 10px -2px rgba(15, 23, 42, 0.1);
+}
+
+.bw-pill-btn:active {
+  transform: scale(0.97);
+}
+
+/* Interactive row hover */
 .bw-row {
-  transition: background-color 150ms ease, transform 150ms ease;
+  transition: background-color 140ms ease;
 }
 
 .bw-row:hover {
-  background-color: rgba(255, 255, 255, 0.56);
+  background-color: rgba(15, 23, 42, 0.025);
 }
 
 @keyframes bw-fade-in {
   from {
     opacity: 0;
-    transform: translateY(5px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -150,16 +136,16 @@ body {
 }
 
 .bw-fade-in {
-  animation: bw-fade-in 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: bw-fade-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Map pins — clean hardware-accelerated glossy rings */
+/* Map pins */
 .bw-pin {
   width: 14px;
   height: 14px;
   border-radius: 9999px;
   border: 2.5px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.32), 0 0 0 1px rgba(15, 23, 42, 0.12);
   cursor: pointer;
   padding: 0;
   transition: transform 150ms ease, box-shadow 150ms ease;
@@ -172,42 +158,56 @@ body {
 .bw-pin-selected {
   width: 18px;
   height: 18px;
-  box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.3), 0 2px 8px rgba(15, 23, 42, 0.35);
+  box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.28), 0 2px 8px rgba(15, 23, 42, 0.35);
 }
 
 .bw-pin-active {
-  box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.24), 0 2px 8px rgba(15, 23, 42, 0.35);
+  box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.22), 0 2px 8px rgba(15, 23, 42, 0.35);
 }
 
-/* Glossy rounded MapLibre controls */
+/* Apple-Maps-style rounded frosted zoom controls */
 .maplibregl-ctrl-group {
-  border-radius: 0.75rem !important;
-  border: 1px solid rgba(255, 255, 255, 0.9) !important;
+  border-radius: 9999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.95) !important;
+  background: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(20px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(200%) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 4px 14px rgba(15, 23, 42, 0.12),
-    0 0 0 1px rgba(148, 163, 184, 0.2) !important;
+    0 0 0 1px rgba(15, 23, 42, 0.06),
+    0 6px 20px -6px rgba(15, 23, 42, 0.18) !important;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.88) !important;
+  padding: 2px 0;
 }
 
 .maplibregl-ctrl-group button {
-  width: 30px !important;
-  height: 30px !important;
+  width: 32px !important;
+  height: 32px !important;
+  background-color: transparent !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid rgba(15, 23, 42, 0.07) !important;
 }
 
 .maplibregl-ctrl-group button:hover {
-  background-color: rgba(224, 242, 254, 0.7) !important;
+  background-color: rgba(15, 23, 42, 0.05) !important;
+}
+
+.maplibregl-ctrl-bottom-right {
+  right: 10px !important;
+  bottom: 10px !important;
 }
 
 .maplibregl-ctrl-attrib {
   font-size: 10px !important;
-  background-color: rgba(255, 255, 255, 0.85) !important;
-  border-radius: 6px !important;
-  margin: 0 0 6px 6px !important;
+  background-color: rgba(255, 255, 255, 0.74) !important;
+  border-radius: 9999px !important;
+  padding: 1px 7px !important;
+  backdrop-filter: blur(12px) !important;
 }
 
-/* Subtle custom scrollbars inside side panel */
+/* Subtle custom scrollbars */
 .bw-scroll::-webkit-scrollbar {
   width: 6px;
 }
@@ -217,10 +217,10 @@ body {
 }
 
 .bw-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.45);
+  background-color: rgba(15, 23, 42, 0.16);
   border-radius: 9999px;
 }
 
 .bw-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(100, 116, 139, 0.65);
+  background-color: rgba(15, 23, 42, 0.28);
 }

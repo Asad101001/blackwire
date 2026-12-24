@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Cable, LocateFixed } from "lucide-react";
 import type { IncidentRow } from "@/lib/supabase";
 
 export const COUNTRY_COORDS: Record<string, [number, number]> = {
@@ -34,7 +34,10 @@ interface Props {
   selectedId: string | null;
   onSelect: (incidentId: string) => void;
   showCables: boolean;
+  onToggleCables: () => void;
   resetSignal: number;
+  onResetView: () => void;
+  cableCount: number | null;
   onCableCount?: (count: number) => void;
 }
 
@@ -43,7 +46,10 @@ export function BlackwireMap({
   selectedId,
   onSelect,
   showCables,
+  onToggleCables,
   resetSignal,
+  onResetView,
+  cableCount,
   onCableCount,
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -101,7 +107,7 @@ export function BlackwireMap({
 
         map.addSource("subsea-cables", { type: "geojson", data: geojson });
 
-        // Soft outer glow halo for depth and legibility over ocean tiles
+        // Soft cyan halo for depth over ocean tiles without muddy overlap
         map.addLayer({
           id: "subsea-cables-glow",
           type: "line",
@@ -113,12 +119,12 @@ export function BlackwireMap({
           },
           paint: {
             "line-color": "#38BDF8",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 1, 2.2, 5, 4.2],
-            "line-opacity": 0.24,
+            "line-width": ["interpolate", ["linear"], ["zoom"], 1, 1.8, 5, 3.8],
+            "line-opacity": ["interpolate", ["linear"], ["zoom"], 1, 0.16, 5, 0.28],
           },
         });
 
-        // Crisp core fiber route line
+        // Refined marine-blue core route line
         map.addLayer({
           id: "subsea-cables-line",
           type: "line",
@@ -129,9 +135,9 @@ export function BlackwireMap({
             visibility: "visible",
           },
           paint: {
-            "line-color": "#0369A1",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 1, 0.9, 5, 2.0],
-            "line-opacity": 0.72,
+            "line-color": "#0284C7",
+            "line-width": ["interpolate", ["linear"], ["zoom"], 1, 0.75, 5, 1.9],
+            "line-opacity": ["interpolate", ["linear"], ["zoom"], 1, 0.46, 5, 0.76],
           },
         });
       } catch {
@@ -158,7 +164,6 @@ export function BlackwireMap({
     };
   }, []);
 
-  // Toggle both glow and core cable layers cleanly
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -170,7 +175,6 @@ export function BlackwireMap({
     }
   }, [showCables]);
 
-  // Reset camera when header button increments resetSignal
   useEffect(() => {
     if (resetSignal === 0) return;
     mapRef.current?.flyTo({
@@ -181,7 +185,6 @@ export function BlackwireMap({
     });
   }, [resetSignal]);
 
-  // Smoothly focus selected incident when chosen from list or URL hash
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !selectedId) return;
@@ -198,7 +201,6 @@ export function BlackwireMap({
     });
   }, [selectedId, incidents]);
 
-  // Render crisp, non-overlapping incident pins
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -242,15 +244,12 @@ export function BlackwireMap({
   if (mapError) {
     return (
       <div className="w-full h-full bg-slate-100 flex items-center justify-center p-6">
-        <div className="max-w-sm bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-2 text-center">
+        <div className="max-w-sm bw-group p-5 space-y-2 text-center">
           <AlertCircle className="w-6 h-6 text-slate-500 mx-auto" />
           <h3 className="text-sm font-semibold text-slate-900">
             Map preview unavailable
           </h3>
           <p className="text-xs text-slate-600 leading-relaxed">{mapError}</p>
-          <p className="text-xs text-slate-500">
-            Outage reports and automated checks in the side panel remain fully interactive.
-          </p>
         </div>
       </div>
     );
@@ -260,23 +259,58 @@ export function BlackwireMap({
     <div className="relative w-full h-full bg-[#DCEBF5]">
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Unobtrusive bottom-right legend only — zero top-edge collisions */}
-      <div className="pointer-events-none absolute bottom-3 right-3 z-10 bg-white/90 border border-white/95 rounded-xl px-3 py-1.5 shadow-md ring-1 ring-slate-900/5 flex items-center gap-3 text-[11px] font-medium text-slate-600">
+      {/* Top-left compact frosted Apple-Maps title pill */}
+      <div className="pointer-events-none absolute top-3.5 left-3.5 z-10 bw-map-pill rounded-full px-3.5 py-1.5 flex items-center gap-2">
+        <span className="text-xs font-semibold text-slate-900 tracking-tight">
+          Global Fiber Network
+        </span>
+        <span className="hidden sm:inline text-slate-300">·</span>
+        <span className="hidden sm:inline text-[11px] font-medium text-slate-600">
+          {incidents.length} pin{incidents.length === 1 ? "" : "s"}
+        </span>
+      </div>
+
+      {/* Top-right compact frosted control pills directly over the live map */}
+      <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onToggleCables}
+          className={`bw-map-pill bw-map-pill-btn rounded-full px-3 py-1.5 inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer ${
+            showCables ? "bw-map-pill-active" : "text-slate-700"
+          }`}
+        >
+          <Cable className="w-3.5 h-3.5" />
+          <span>Cables{cableCount ? ` (${cableCount})` : ""}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onResetView}
+          className="bw-map-pill bw-map-pill-btn rounded-full p-1.5 text-slate-700 cursor-pointer"
+          title="Reset global view"
+          aria-label="Reset global view"
+        >
+          <LocateFixed className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* Bottom-center frosted legend pill (never collides with © CARTO bottom-right) */}
+      <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-10 bw-map-pill rounded-full px-3 py-1 flex items-center gap-3 text-[11px] font-medium text-slate-700 whitespace-nowrap">
         <span className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-sky-600 inline-block" />
+          <span className="w-2 h-2 rounded-full bg-sky-600 inline-block" />
           Selected
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block" />
+          <span className="w-2 h-2 rounded-full bg-rose-600 inline-block" />
           Active
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-slate-900 inline-block" />
+          <span className="w-2 h-2 rounded-full bg-slate-900 inline-block" />
           Resolved
         </span>
-        <span className="hidden sm:flex items-center gap-1.5 border-l border-slate-200 pl-2.5">
-          <span className="w-3.5 h-0.5 rounded-full bg-sky-700 inline-block" />
-          Fiber cables
+        <span className="hidden sm:flex items-center gap-1.5 border-l border-slate-900/10 pl-2.5">
+          <span className="w-3 h-0.5 rounded-full bg-sky-600 inline-block" />
+          Cables
         </span>
       </div>
     </div>
